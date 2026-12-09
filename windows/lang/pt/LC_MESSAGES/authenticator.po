@@ -1156,11 +1156,23 @@ msgstr "conta"
 msgid "accounts"
 msgstr "contas"
 
+msgid "1 QR code"
+msgstr "1 código QR"
+
+msgid "{} QR codes"
+msgstr "{} códigos QR"
+
 msgid "1 account left out (settings Google Authenticator does not support): use a backup file or show its QR code."
 msgstr "1 conta ficou de fora (configurações que o Google Authenticator não aceita): use um arquivo de backup ou mostre o código QR dela."
 
 msgid "{} accounts left out (settings Google Authenticator does not support): use a backup file or show their QR codes one by one."
 msgstr "{} contas ficaram de fora (configurações que o Google Authenticator não aceita): use um arquivo de backup ou mostre os códigos QR delas um por um."
+
+msgid "1 2FA code"
+msgstr "1 código 2FA"
+
+msgid "{} 2FA codes"
+msgstr "{} códigos 2FA"
 
 msgid "1 entry could not be read."
 msgstr "1 item não pôde ser lido."

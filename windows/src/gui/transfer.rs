@@ -188,7 +188,7 @@ fn export_qr(ui: &AppWindow) {
         let mut note = tr!(
             "{} in {}.",
             plural(exportable.len(), "account", "accounts"),
-            plural(uris.len(), "QR code", "QR codes")
+            count(uris.len(), "1 QR code", "{} QR codes")
         );
         if left_out > 0 {
             note.push(' ');
@@ -267,9 +267,9 @@ fn export_backup(ui: &AppWindow, password: Zeroizing<String>, confirm: &str) {
         let result = backup::create(&accounts, &logins, &password)
             .and_then(|contents| std::fs::write(&path, contents).map_err(|e| e.to_string()));
         let what = match (accounts.len(), logins.len()) {
-            (a, 0) => plural(a, "2FA code", "2FA codes"),
+            (a, 0) => count(a, "1 2FA code", "{} 2FA codes"),
             (0, l) => plural(l, "password", "passwords"),
-            (a, l) => tr!("{} and {}", plural(a, "2FA code", "2FA codes"), plural(l, "password", "passwords")),
+            (a, l) => tr!("{} and {}", count(a, "1 2FA code", "{} 2FA codes"), plural(l, "password", "passwords")),
         };
         let _ = weak.upgrade_in_event_loop(move |ui| {
             app(&ui).set_busy(false);

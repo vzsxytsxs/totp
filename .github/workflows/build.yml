@@ -89,6 +89,10 @@ jobs:
       - name: Core tests (shared vectors with Windows)
         run: ./gradlew -p core test --console=plain
 
+      - name: Check that every text has a Portuguese translation
+        working-directory: .
+        run: python3 android/check-translations.py
+
       - name: Signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

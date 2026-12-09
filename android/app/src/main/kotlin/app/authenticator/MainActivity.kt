@@ -81,7 +81,7 @@ class MainActivity : FragmentActivity() {
             vm.scanStatus = null
             vm.screen = Screen.Scanner
         } else {
-            vm.message("Camera access is needed to scan QR codes. You can also scan a screenshot instead.")
+            vm.message(t("Camera access is needed to scan QR codes. You can also scan a screenshot instead."))
         }
     }
 
@@ -159,7 +159,7 @@ class MainActivity : FragmentActivity() {
         )
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
-            .setSubtitle("Use your fingerprint, face or screen lock")
+            .setSubtitle(t("Use your fingerprint, face or screen lock"))
             .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
             .build()
         prompt.authenticate(info)
@@ -180,10 +180,10 @@ class MainActivity : FragmentActivity() {
         pickImageLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
-    private fun copy(text: String, what: String) {
+    private fun copy(text: String, done: String) {
         if (text.isEmpty()) return
         Clipboard.copy(this, text, vm.settings.clearClipboard)
-        if (!Clipboard.systemShowsConfirmation) vm.message("$what copied.")
+        if (!Clipboard.systemShowsConfirmation) vm.message(done)
     }
 
     private fun copyFromLogin(login: app.authenticator.core.Login, field: LoginField) {
@@ -192,7 +192,7 @@ class MainActivity : FragmentActivity() {
             LoginField.Password -> login.password
             LoginField.Otp -> vm.account(login.otp)?.codeAt(Otp.nowSeconds()) ?: ""
         }
-        copy(text, field.label)
+        copy(text, field.copied)
     }
 
     /** Opens the phone's screen where the autofill service is chosen. */
@@ -238,7 +238,7 @@ class MainActivity : FragmentActivity() {
 
         val error = vm.vaultError
         when {
-            vm.locked -> LockScreen(snackbar, onUnlock = { authenticate("Unlock Authenticator") { vm.unlocked() } })
+            vm.locked -> LockScreen(snackbar, onUnlock = { authenticate(t("Unlock Authenticator")) { vm.unlocked() } })
             error != null -> VaultErrorScreen(error, onReset = vm::resetVault)
             !vm.loaded -> Box(Modifier.fillMaxSize())
             else -> Screens(snackbar, onEdit = { editing = it })
@@ -252,7 +252,7 @@ class MainActivity : FragmentActivity() {
                 onMove = { vm.move(entry.id, it) },
                 onShowQr = {
                     editing = null
-                    authenticate("Show QR code") { vm.showAccountQr(entry) }
+                    authenticate(t("Show QR code")) { vm.showAccountQr(entry) }
                 },
                 onDismiss = { editing = null },
             )
@@ -291,7 +291,7 @@ class MainActivity : FragmentActivity() {
                 linked = { vm.account(it.otp) },
                 lockAvailable = vm.lockActive,
                 snackbar = snackbar,
-                onCopy = { entry -> copy(entry.account.codeAt(Otp.nowSeconds()), "Code") },
+                onCopy = { entry -> copy(entry.account.codeAt(Otp.nowSeconds()), t("Code copied.")) },
                 onNextHotp = { vm.nextHotp(it.id) },
                 onEdit = onEdit,
                 onOpenLogin = { vm.screen = Screen.LoginEdit(it.id) },
@@ -342,9 +342,9 @@ class MainActivity : FragmentActivity() {
                 loginsTotal = vm.logins.size,
                 snackbar = snackbar,
                 onChoose = { vm.screen = Screen.ExportChoose },
-                onShowQr = { authenticate("Show export codes") { vm.showExportQr() } },
+                onShowQr = { authenticate(t("Show export codes")) { vm.showExportQr() } },
                 onSaveBackup = { password ->
-                    authenticate("Create backup") {
+                    authenticate(t("Create backup")) {
                         vm.pendingExportPassword = password
                         vm.suppressLock = true
                         createBackupLauncher.launch("authenticator-backup-${java.time.LocalDate.now()}.json")
@@ -385,7 +385,7 @@ class MainActivity : FragmentActivity() {
                             vm.saveLogin(edited).also { error ->
                                 if (error == null) {
                                     leave()
-                                    vm.message("Password saved.")
+                                    vm.message(t("Password saved."))
                                 }
                             }
                         },
@@ -393,7 +393,7 @@ class MainActivity : FragmentActivity() {
                             leave()
                             screen.id?.let(vm::deleteLogin)
                         },
-                        onCopy = { text, field -> copy(text, field.label) },
+                        onCopy = { text, field -> copy(text, field.copied) },
                         onBack = leave,
                     )
                 }
@@ -413,7 +413,7 @@ class MainActivity : FragmentActivity() {
                 onChange = { new ->
                     // Turning the lock off requires proving it is really you.
                     if (vm.settings.appLock && !new.appLock) {
-                        authenticate("Turn off app lock") { vm.updateSettings(new) }
+                        authenticate(t("Turn off app lock")) { vm.updateSettings(new) }
                     } else {
                         vm.updateSettings(new)
                     }

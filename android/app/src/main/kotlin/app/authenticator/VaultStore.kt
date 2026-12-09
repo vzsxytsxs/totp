@@ -41,17 +41,17 @@ class VaultStore(context: Context) {
         val bytes = file.readFully()
         val headerSize = MAGIC.size + IV_SIZE
         if (bytes.size < headerSize + 16 || !bytes.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) {
-            throw VaultException("The stored data has an unknown format.")
+            throw VaultException(t("The stored data has an unknown format."))
         }
         val key = key(create = false)
-            ?: throw VaultException("The encryption key for the stored data is missing (were the app's files restored from another phone?).")
+            ?: throw VaultException(t("The encryption key for the stored data is missing (were the app's files restored from another phone?)."))
         val plaintext = try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, MAGIC.size, IV_SIZE))
             cipher.updateAAD(AAD)
             cipher.doFinal(bytes, headerSize, bytes.size - headerSize)
         } catch (e: Exception) {
-            throw VaultException("The stored data could not be decrypted (${e.javaClass.simpleName}).")
+            throw VaultException(t("The stored data could not be decrypted (%s).", e.javaClass.simpleName))
         }
         try {
             val json = JSONObject(String(plaintext, Charsets.UTF_8))

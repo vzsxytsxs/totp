@@ -70,6 +70,7 @@ import app.authenticator.BuildConfig
 import app.authenticator.Entry
 import app.authenticator.QrCodes
 import app.authenticator.core.Backup
+import app.authenticator.t
 
 @Composable
 fun LockScreen(snackbar: SnackbarHostState, onUnlock: () -> Unit) {
@@ -96,15 +97,15 @@ private fun LockContent(modifier: Modifier, onUnlock: () -> Unit) {
             Icon(AppIcons.Shield, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
         }
         Spacer(Modifier.height(24.dp))
-        Text("Authenticator is locked", style = MaterialTheme.typography.headlineSmall)
+        Text(t("Authenticator is locked"), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Use your fingerprint, face or screen lock to continue.",
+            t("Use your fingerprint, face or screen lock to continue."),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onUnlock) { Text("Unlock") }
+        Button(onClick = onUnlock) { Text(t("Unlock")) }
     }
 }
 
@@ -116,19 +117,19 @@ fun VaultErrorScreen(error: String, onReset: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Your accounts could not be opened", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text(t("Your accounts could not be opened"), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
         Text(error, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
-        OutlinedButton(onClick = { confirm = true }) { Text("Delete stored data and start over") }
+        OutlinedButton(onClick = { confirm = true }) { Text(t("Delete stored data and start over")) }
     }
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Delete stored data?") },
-            text = { Text("This permanently deletes the unreadable data. You can then restore your accounts from a backup file or re-add them.") },
-            confirmButton = { TextButton(onClick = { confirm = false; onReset() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+            title = { Text(t("Delete stored data?")) },
+            text = { Text(t("This permanently deletes the unreadable data. You can then restore your accounts from a backup file or re-add them.")) },
+            confirmButton = { TextButton(onClick = { confirm = false; onReset() }) { Text(t("Delete"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(t("Cancel")) } },
         )
     }
 }
@@ -161,42 +162,42 @@ fun EditDialog(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Delete account?") },
+            title = { Text(t("Delete account?")) },
             text = {
                 Text(
-                    "\"${entry.account.displayTitle}\" will be removed from this phone. Make sure you can still sign in another way (for example, the account is also on another device), or you may lose access.",
+                    t("\"%s\" will be removed from this phone. Make sure you can still sign in another way (for example, the account is also on another device), or you may lose access.", entry.account.displayTitle),
                 )
             },
             confirmButton = {
-                TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDelete) { Text(t("Delete"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
         )
         return
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit account") },
+        title = { Text(t("Edit account")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(issuer, { issuer = it }, label = { Text("Service") }, singleLine = true)
-                OutlinedTextField(name, { name = it }, label = { Text("Account") }, singleLine = true)
+                OutlinedTextField(issuer, { issuer = it }, label = { Text(t("Service")) }, singleLine = true)
+                OutlinedTextField(name, { name = it }, label = { Text(t("Account")) }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onMove(-1) }) { Text("Move up") }
-                    OutlinedButton(onClick = { onMove(1) }) { Text("Move down") }
+                    OutlinedButton(onClick = { onMove(-1) }) { Text(t("Move up")) }
+                    OutlinedButton(onClick = { onMove(1) }) { Text(t("Move down")) }
                 }
                 TextButton(onClick = onShowQr) {
                     Icon(AppIcons.QrCode, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("Show QR code (export this account)")
+                    Text(t("Show QR code (export this account)"))
                 }
                 TextButton(onClick = { confirmDelete = true }) {
-                    Text("Delete account…", color = MaterialTheme.colorScheme.error)
+                    Text(t("Delete account…"), color = MaterialTheme.colorScheme.error)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(issuer, name) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onSave(issuer, name) }) { Text(t("Save")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }
 
@@ -205,14 +206,14 @@ fun BackupPasswordDialog(onRestore: (String) -> Unit, onDismiss: () -> Unit) {
     var password by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Backup password") },
+        title = { Text(t("Backup password")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Enter the password used when the backup was created.")
+                Text(t("Enter the password used when the backup was created."))
                 OutlinedTextField(
                     password,
                     { password = it },
-                    label = { Text("Password") },
+                    label = { Text(t("Password")) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -220,9 +221,9 @@ fun BackupPasswordDialog(onRestore: (String) -> Unit, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { onRestore(password); password = "" }, enabled = password.isNotEmpty()) { Text("Restore") }
+            TextButton(onClick = { onRestore(password); password = "" }, enabled = password.isNotEmpty()) { Text(t("Restore")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }
 
@@ -245,8 +246,8 @@ fun ExportScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Export / transfer") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                title = { Text(t("Export / transfer")) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Back")) } },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -257,50 +258,50 @@ fun ExportScreen(
         ) {
             Card {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("What to export", style = MaterialTheme.typography.titleMedium)
+                    Text(t("What to export"), style = MaterialTheme.typography.titleMedium)
                     Text(
                         buildString {
-                            append(if (accounts == accountsTotal) "All $accountsTotal 2FA codes" else "$accounts of $accountsTotal 2FA codes")
+                            append(if (accounts == accountsTotal) t("All %s 2FA codes", accountsTotal) else t("%s of %s 2FA codes", accounts, accountsTotal))
                             if (loginsTotal > 0) {
-                                append(if (logins == loginsTotal) ", all $loginsTotal passwords" else ", $logins of $loginsTotal passwords")
+                                append(if (logins == loginsTotal) t(", all %s passwords", loginsTotal) else t(", %s of %s passwords", logins, loginsTotal))
                             }
                         },
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        "To export a single 2FA code, long-press it in the list and choose \"Show QR code\".",
+                        t("To export a single 2FA code, long-press it in the list and choose \"Show QR code\"."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedButton(onClick = onChoose) { Text("Choose…") }
+                    OutlinedButton(onClick = onChoose) { Text(t("Choose…")) }
                 }
             }
             Card {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("QR codes (Google Authenticator format)", style = MaterialTheme.typography.titleMedium)
+                    Text(t("QR codes (Google Authenticator format)"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Scan them with Google Authenticator, this app on another phone, or most other authenticator apps. Only 2FA codes: passwords go only in the backup file.",
+                        t("Scan them with Google Authenticator, this app on another phone, or most other authenticator apps. Only 2FA codes: passwords go only in the backup file."),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        "Anyone who sees these codes can copy your accounts. Show them only to your own device.",
+                        t("Anyone who sees these codes can copy your accounts. Show them only to your own device."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
-                    Button(onClick = onShowQr, enabled = accounts > 0) { Text("Show QR codes") }
+                    Button(onClick = onShowQr, enabled = accounts > 0) { Text(t("Show QR codes")) }
                 }
             }
             Card {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Encrypted backup file", style = MaterialTheme.typography.titleMedium)
+                    Text(t("Encrypted backup file"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Saves the chosen 2FA codes and passwords in a password-protected file (Argon2id + AES-256). Restore it with this app on Windows or on another phone. Without the password the file cannot be opened.",
+                        t("Saves the chosen 2FA codes and passwords in a password-protected file (Argon2id + AES-256). Restore it with this app on Windows or on another phone. Without the password the file cannot be opened."),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     OutlinedTextField(
                         password,
                         { password = it },
-                        label = { Text("Password (at least ${Backup.MIN_PASSWORD_LENGTH} characters)") },
+                        label = { Text(t("Password (at least %s characters)", Backup.MIN_PASSWORD_LENGTH)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -309,7 +310,7 @@ fun ExportScreen(
                     OutlinedTextField(
                         confirm,
                         { confirm = it },
-                        label = { Text("Repeat password") },
+                        label = { Text(t("Repeat password")) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -320,8 +321,8 @@ fun ExportScreen(
                         enabled = accounts + logins > 0,
                         onClick = {
                             error = when {
-                                password.length < Backup.MIN_PASSWORD_LENGTH -> "Use at least ${Backup.MIN_PASSWORD_LENGTH} characters."
-                                password != confirm -> "The passwords do not match."
+                                password.length < Backup.MIN_PASSWORD_LENGTH -> t("Use at least %s characters.", Backup.MIN_PASSWORD_LENGTH)
+                                password != confirm -> t("The passwords do not match.")
                                 else -> null
                             }
                             if (error == null) {
@@ -330,7 +331,7 @@ fun ExportScreen(
                                 confirm = ""
                             }
                         },
-                    ) { Text("Save backup file…") }
+                    ) { Text(t("Save backup file…")) }
                 }
             }
         }
@@ -355,8 +356,8 @@ fun ExportQrScreen(uris: List<String>, note: String, single: Boolean, onDone: ()
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Scan with your other device") },
-                navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                title = { Text(t("Scan with your other device")) },
+                navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Back")) } },
             )
         },
     ) { padding ->
@@ -367,9 +368,9 @@ fun ExportQrScreen(uris: List<String>, note: String, single: Boolean, onDone: ()
         ) {
             Text(
                 if (single) {
-                    "Scan it with any authenticator app. In Google Authenticator: + → Scan a QR code. In this app: + → Scan QR code."
+                    t("Scan it with any authenticator app. In Google Authenticator: + → Scan a QR code. In this app: + → Scan QR code.")
                 } else {
-                    "In Google Authenticator: Transfer accounts → Import accounts. In this app: + → Scan QR code."
+                    t("In Google Authenticator: Transfer accounts → Import accounts. In this app: + → Scan QR code.")
                 },
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium,
@@ -385,19 +386,19 @@ fun ExportQrScreen(uris: List<String>, note: String, single: Boolean, onDone: ()
             ) {
                 Image(
                     bitmap = bitmap,
-                    contentDescription = "Export QR code ${index + 1}",
+                    contentDescription = t("Export QR code %s", index + 1),
                     filterQuality = FilterQuality.None,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            if (uris.size > 1) Text("Code ${index + 1} of ${uris.size}", style = MaterialTheme.typography.titleMedium)
+            if (uris.size > 1) Text(t("Code %s of %s", index + 1, uris.size), style = MaterialTheme.typography.titleMedium)
             Text(note, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { index-- }, enabled = index > 0) { Text("Previous") }
+                OutlinedButton(onClick = { index-- }, enabled = index > 0) { Text(t("Previous")) }
                 if (index < uris.size - 1) {
-                    Button(onClick = { index++ }) { Text("Next") }
+                    Button(onClick = { index++ }) { Text(t("Next")) }
                 } else {
-                    Button(onClick = onDone) { Text("Done") }
+                    Button(onClick = onDone) { Text(t("Done")) }
                 }
             }
         }
