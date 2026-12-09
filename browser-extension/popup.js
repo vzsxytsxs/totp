@@ -1,3 +1,4 @@
+import { loadLang, localize, onLangChange, t } from "./i18n.js";
 import { AppError, explain, getPairing, ping, readFields, request, webPage } from "./protocol.js";
 
 const $ = (id) => document.getElementById(id);
@@ -31,14 +32,14 @@ function unlock() {
   // The app comes to the front for the PIN and this popup closes; the
   // extension opens it again once the app is unlocked.
   chrome.runtime.sendMessage({ cmd: "unlock" });
-  message("Enter your PIN in the Authenticator window…");
+  message(t("Enter your PIN in the Authenticator window…"));
 }
 
 function handleError(error) {
   const code = error instanceof AppError ? error.code : "";
-  if (code === "locked") return message("Authenticator is locked.", [["Unlock", unlock, true]]);
+  if (code === "locked") return message(t("Authenticator is locked."), [[t("Unlock"), unlock, true]]);
   if (code === "not-paired" || code === "unknown-client")
-    return message(explain(error), [["Connect…", openOptions, true]]);
+    return message(explain(error), [[t("Connect…"), openOptions, true]]);
   message(explain(error));
 }
 
@@ -46,13 +47,13 @@ function showLogins(logins) {
   const list = $("list");
   list.replaceChildren();
   if (logins.length === 0) {
-    message("No saved login for this website.", [["Save login from this page", openSave]]);
+    message(t("No saved login for this website."), [[t("Save login from this page"), openSave]]);
     return;
   }
   for (const login of logins) {
     const row = document.createElement("button");
     row.className = "login";
-    row.title = "Fill in this login";
+    row.title = t("Fill in this login");
     const avatar = document.createElement("span");
     avatar.className = "avatar";
     avatar.textContent = (login.title.trim()[0] || "?").toUpperCase();
@@ -63,7 +64,7 @@ function showLogins(logins) {
     title.textContent = login.title;
     const user = document.createElement("div");
     user.className = "user";
-    user.textContent = login.username || "(no user name)";
+    user.textContent = login.username || t("(no user name)");
     text.append(title, user);
     row.append(avatar, text);
     if (login.otp) {
@@ -102,7 +103,7 @@ async function submitSave(event) {
   event.preventDefault();
   const password = $("save-password").value;
   if (!password) {
-    $("save-error").textContent = "Enter the password.";
+    $("save-error").textContent = t("Enter the password.");
     return;
   }
   try {
@@ -112,10 +113,10 @@ async function submitSave(event) {
       false,
     );
     $("save-password").value = "";
-    message(answer.updated ? "Password updated in Authenticator." : "Saved in Authenticator.");
+    message(answer.updated ? t("Password updated in Authenticator.") : t("Saved in Authenticator."));
   } catch (error) {
     if (error instanceof AppError && error.code === "locked") {
-      $("save-error").textContent = "Authenticator is locked. Unlock it, then save again.";
+      $("save-error").textContent = t("Authenticator is locked. Unlock it, then save again.");
       return;
     }
     $("save-error").textContent = explain(error);
@@ -126,19 +127,19 @@ async function refresh() {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!webPage(tab)) {
     $("save-open").classList.add("hidden");
-    message("Open a website to fill in a login.");
+    message(t("Open a website to fill in a login."));
     return;
   }
   $("site").textContent = new URL(tab.url).hostname;
-  message("Checking…");
+  message(t("Checking…"));
   if (!(await getPairing())) {
     try {
       await ping();
     } catch (error) {
       return message(explain(error));
     }
-    return message("Connect this browser to the Authenticator app to fill in your logins.", [
-      ["Connect…", openOptions, true],
+    return message(t("Connect this browser to the Authenticator app to fill in your logins."), [
+      [t("Connect…"), openOptions, true],
     ]);
   }
   try {
@@ -153,4 +154,7 @@ $("options").addEventListener("click", openOptions);
 $("save-open").addEventListener("click", openSave);
 $("save").addEventListener("submit", submitSave);
 $("save-cancel").addEventListener("click", () => refresh());
+await loadLang();
+localize();
+onLangChange(() => localize());
 refresh();

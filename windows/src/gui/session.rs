@@ -32,6 +32,7 @@ pub fn wrong_pin(s: &mut State) -> String {
 pub fn lock_now(ui: &AppWindow, s: &mut State) {
     let a = app(ui);
     clear_clipboard_if_ours(s);
+    autobackup::before_lock(ui, s);
     s.vault = None;
     s.code_ids.clear();
     s.login_ids.clear();
@@ -48,6 +49,8 @@ pub fn lock_now(ui: &AppWindow, s: &mut State) {
     a.set_revealed_password("".into());
     a.set_gen_result("".into());
     a.set_qr_images(ModelRc::default());
+    a.set_backup_password_shown("".into());
+    a.set_check_rows(ModelRc::default());
     logins::clear_editor(ui);
     a.set_confirm_delete(false);
     a.set_dialog(Dialog::None);
@@ -73,6 +76,7 @@ pub fn open_vault(ui: &AppWindow, s: &mut State, vault: Vault) {
     a.set_gen_similar(g.avoid_similar);
     a.set_status_right(auto_lock_text(settings.auto_lock_minutes).into());
     s.vault = Some(vault);
+    autobackup::after_unlock(s);
     s.filter.clear();
     s.last_activity = Instant::now();
     a.set_search("".into());
@@ -90,6 +94,12 @@ pub fn open_vault(ui: &AppWindow, s: &mut State, vault: Vault) {
             browser::after_unlock(&ui);
         }
     });
+}
+
+/// Switches the texts of the window and of the messages to a language ("en" or "pt").
+pub fn apply_language(code: &str) {
+    authenticator::i18n::set_language(code);
+    let _ = slint::select_bundled_translation(if code == authenticator::i18n::PORTUGUESE { "pt" } else { "" });
 }
 
 pub fn next_id(s: &mut State) -> i32 {
@@ -268,6 +278,20 @@ pub fn wire(ui: &AppWindow) {
                 report(&ui, true, format!("Could not change this: {e}"));
             }
         }
+    });
+
+    callback!(ui, on_language_changed, |ui, index| {
+        with_state(|s| {
+            s.prefs.language =
+                if index == 1 { authenticator::i18n::PORTUGUESE } else { authenticator::i18n::ENGLISH }.to_string();
+            apply_language(&s.prefs.language);
+            save_prefs(&ui, s);
+            // Texts made in Rust (lists, status bar) are written again in the new language.
+            if let Some(vault) = s.vault.as_ref() {
+                app(&ui).set_status_right(auto_lock_text(vault.settings.auto_lock_minutes).into());
+            }
+            refresh_all(&ui, s);
+        });
     });
 
     callback!(ui, on_change_pin, |ui, current, new_pin, confirm| {

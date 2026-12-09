@@ -6,6 +6,7 @@
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtrI0XW8NGboetUFS+z4CGoY2XiznTdfiwozJln9qd6oZY4L835yy0igxmC1WmecJvgx9q1dEWICANDYdO5vmEgumvrz1AmZBSPXjkwt1ukk3nGbW24n7XEqkZwkzVeYnBs8xxUTx4bv23c8IQMMDlVzDLY6d6dABvAflRhaHZ/xq4+Rcj8CiSOhlrNuM3S6OPFqNcSEpd5VCHAaj6zcHNh1si1csFSEQDF4ot/lvFPmWNkrRlUzsKW40kzcFiIlSHt6prWCZuLVouNM03XaCntLQUPoocycwtKujuEiZNeq+ZP0uT8utOiQ/+24wn+HOtAib/PysWPVdMFjc2BdUjwIDAQAB",
   "minimum_chrome_version": "116",
   "permissions": ["nativeMessaging", "activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": {
     "default_title": "Authenticator",

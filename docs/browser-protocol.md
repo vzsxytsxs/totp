@@ -65,6 +65,10 @@ unlocking (at most 150 s); other requests get `locked`.
 | `logins` | `url` | `{"ok":true,"logins":[{"id","title","username","otp"}]}`: the logins whose website matches `url`, best first. `otp` says whether a 2FA account is linked. No passwords. |
 | `fill` | `url`, `login`, `fields` (`username`, `password`, `otp`) | `{"ok":true,"username":…,"password":…,"otp":…,"otp_remaining":…}`, only the fields asked for. The app checks again that the login matches `url`. With "Ask me before giving a password to the browser" on, the app asks first. A counter-based (HOTP) code is used up. |
 | `save` | `url`, `title`, `username`, `password` | `{"ok":true,"updated":bool}`. Updates the login with the same website host and user name, or adds one with the page's origin as its website. |
+| `check` | `url`, `username`, `password` | `{"ok":true,"state":"new"\|"same"\|"changed"}`: whether the login typed on a page is saved already (same website host and user name, as in `save`). `changed` means it is saved with another password. Used for "Offer to save logins"; sent without `wait`, so a locked app is never brought up for it. |
+
+Every decrypted answer also carries `"lang"` (`"en"` or `"pt"`), the language
+chosen in the app; the extension shows its own texts in that language.
 
 Failures inside an answer are `{"ok":false,"error":"<code>"}` (`not-found`,
 `not-allowed`, `bad-url`, `empty-password`, `invalid`, `save-failed`).
@@ -93,3 +97,22 @@ DACL, local only), and a program that only talks to the pipe (it needs the
 key from pairing, which the user confirms in the app). Not protected against
 malware running as the same Windows user: it could read the extension's
 storage or the browser's memory.
+
+## Offer to save logins (optional)
+
+Off by default. Turning it on in the extension's settings makes the browser
+ask for the optional permission to read all websites (`https://*/*`,
+`http://*/*`); only then is `capture.js` registered on pages (top frame only).
+
+- `capture.js` reacts only to real user actions (`isTrusted`): a form being
+  sent, Enter in a field, or a click on a sign-in button. It sends the user
+  name and password typed in the form to the extension's service worker.
+- The worker asks the app with `check` (never with `wait`: while the app is
+  locked nothing happens), at most 6 times per website in 10 minutes.
+- For `new` or `changed`, `offer.js` shows a card on the page (in a closed
+  shadow root) with Save / Not now / Never for this site. The card gets only
+  texts; the password stays in the worker, in `chrome.storage.session` (memory
+  only), for at most 2 minutes, so the card can also appear on the page that
+  loads after signing in.
+- "Save" sends the usual `save` action (with `wait`, since the user asked).
+  "Never for this site" adds the host to a list in `chrome.storage.local`.

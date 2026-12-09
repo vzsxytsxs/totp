@@ -38,6 +38,10 @@ pub struct Settings {
     /// Ask in the app before giving a password to the browser extension.
     pub confirm_browser_access: bool,
     pub generator: GeneratorOptions,
+    /// Folder of the automatic backup; empty when it is off.
+    pub backup_folder: String,
+    /// Password of the automatic backup files.
+    pub backup_password: String,
 }
 
 impl Default for Settings {
@@ -49,6 +53,8 @@ impl Default for Settings {
             lock_on_session_lock: true,
             confirm_browser_access: false,
             generator: GeneratorOptions::default(),
+            backup_folder: String::new(),
+            backup_password: String::new(),
         }
     }
 }

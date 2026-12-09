@@ -134,6 +134,22 @@ pub fn matching_logins<'a>(logins: &'a [Login], page_url: &str) -> Vec<&'a Login
     found.into_iter().map(|(_, l)| l).collect()
 }
 
+/// Whether a login typed on a website is already saved: `"same"`, `"changed"`
+/// (saved for this user name with another password) or `"new"`. Uses the rule
+/// of the `save` action: same website host and same user name.
+pub fn saved_state(logins: &[Login], host: &str, username: &str, password: &str) -> &'static str {
+    let mut on_site = logins.iter().filter(|l| l.host() == host);
+    if username.is_empty() {
+        // Nothing to tell the logins of this site apart: known if any has this password.
+        return if on_site.any(|l| l.password.as_str() == password) { "same" } else { "new" };
+    }
+    match on_site.find(|l| l.username == username) {
+        Some(login) if login.password.as_str() == password => "same",
+        Some(_) => "changed",
+        None => "new",
+    }
+}
+
 /// Keeps the ids of recent requests per client to refuse replays.
 #[derive(Default)]
 pub struct ReplayGuard {
@@ -164,6 +180,24 @@ pub fn plain_error(error: &str) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saved_state_of_a_typed_login() {
+        let login = |url: &str, user: &str, password: &str| Login {
+            url: url.into(),
+            username: user.into(),
+            password: crate::login::Password::new(password),
+            ..Default::default()
+        };
+        let logins = [login("https://example.com", "ana", "one"), login("https://other.org", "ana", "two")];
+        assert_eq!(saved_state(&logins, "example.com", "ana", "one"), "same");
+        assert_eq!(saved_state(&logins, "example.com", "ana", "new one"), "changed");
+        assert_eq!(saved_state(&logins, "example.com", "bia", "one"), "new");
+        assert_eq!(saved_state(&logins, "other.org", "ana", "one"), "changed");
+        assert_eq!(saved_state(&logins, "third.net", "ana", "one"), "new");
+        assert_eq!(saved_state(&logins, "example.com", "", "one"), "same");
+        assert_eq!(saved_state(&logins, "example.com", "", "zzz"), "new");
+    }
 
     #[test]
     fn encryption_roundtrip_and_binding() {

@@ -12,6 +12,9 @@ const EXTENSION_FILES: &[(&str, &[u8])] = &[
     ("background.js", include_bytes!("../../../browser-extension/background.js")),
     ("protocol.js", include_bytes!("../../../browser-extension/protocol.js")),
     ("fill.js", include_bytes!("../../../browser-extension/fill.js")),
+    ("capture.js", include_bytes!("../../../browser-extension/capture.js")),
+    ("offer.js", include_bytes!("../../../browser-extension/offer.js")),
+    ("i18n.js", include_bytes!("../../../browser-extension/i18n.js")),
     ("popup.html", include_bytes!("../../../browser-extension/popup.html")),
     ("popup.js", include_bytes!("../../../browser-extension/popup.js")),
     ("options.html", include_bytes!("../../../browser-extension/options.html")),
@@ -207,6 +210,65 @@ mod tests {
         let manifest: serde_json::Value = serde_json::from_slice(&host_manifest(Path::new("/x/host"))).unwrap();
         assert_eq!(manifest["name"], HOST_NAME);
         assert_eq!(manifest["allowed_origins"][0], "chrome-extension://camkpchgligkkfchbhidopnijiipaikm/");
+    }
+
+    fn extension_folder() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../browser-extension")
+    }
+
+    #[test]
+    fn every_extension_file_is_embedded() {
+        fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let name = format!("{prefix}{}", entry.file_name().to_string_lossy());
+                if entry.path().is_dir() {
+                    walk(&entry.path(), &format!("{name}/"), out);
+                } else {
+                    out.push(name);
+                }
+            }
+        }
+        let mut on_disk = Vec::new();
+        walk(&extension_folder(), "", &mut on_disk);
+        on_disk.sort();
+        let mut embedded: Vec<String> = EXTENSION_FILES.iter().map(|(name, _)| name.to_string()).collect();
+        embedded.sort();
+        assert_eq!(on_disk, embedded);
+    }
+
+    /// The Portuguese table of the extension (i18n.js) has every text the extension shows.
+    #[test]
+    fn extension_texts_are_translated() {
+        let read = |name: &str| std::fs::read_to_string(extension_folder().join(name)).unwrap();
+        let table = read("i18n.js");
+        let mut texts = Vec::new();
+        for file in ["background.js", "popup.js", "options.js", "protocol.js"] {
+            let source = read(file);
+            let mut rest = source.as_str();
+            while let Some(at) = rest.find("t(") {
+                let before = rest[..at].chars().next_back();
+                rest = &rest[at + 2..];
+                if before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.') {
+                    continue;
+                }
+                let Some(quote) = rest.chars().next().filter(|c| *c == '"' || *c == '\'') else {
+                    continue;
+                };
+                let end = rest[1..].find(quote).expect("closing quote");
+                texts.push(rest[1..1 + end].to_string());
+            }
+        }
+        for file in ["popup.html", "options.html"] {
+            let source = read(file);
+            for part in source.split("data-t>").skip(1) {
+                let text = part.split('<').next().unwrap();
+                texts.push(text.split_whitespace().collect::<Vec<_>>().join(" "));
+            }
+        }
+        assert!(texts.len() > 60, "found only {} texts", texts.len());
+        for text in texts {
+            assert!(table.contains(&text), "no Portuguese text for: {text}");
+        }
     }
 
     #[test]

@@ -17,11 +17,23 @@ pub struct Prefs {
     pub browser_enabled: bool,
     /// The "still running in the notification area" balloon was shown once.
     pub tray_hint_shown: bool,
+    /// "en" or "pt".
+    pub language: String,
+    /// When the automatic backup last ran ("2026-03-09 14:32"; empty = never) and why it failed, if it did.
+    pub backup_last: String,
+    pub backup_error: String,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { close_to_tray: true, browser_enabled: false, tray_hint_shown: false }
+        Prefs {
+            close_to_tray: true,
+            browser_enabled: false,
+            tray_hint_shown: false,
+            language: "en".into(),
+            backup_last: String::new(),
+            backup_error: String::new(),
+        }
     }
 }
 

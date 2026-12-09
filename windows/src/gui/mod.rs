@@ -3,11 +3,12 @@
 //! The UI itself is in `ui/app.slint`; everything it shows comes from the
 //! `App` global. Each submodule handles one area of the window.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use authenticator::i18n;
 use authenticator::otp;
 use authenticator::platform;
 use authenticator::prefs::Prefs;
@@ -31,7 +32,9 @@ macro_rules! callback {
     }};
 }
 
+mod autobackup;
 mod browser;
+mod check;
 mod codes;
 mod logins;
 mod session;
@@ -47,6 +50,7 @@ pub const CLIPBOARD_SECONDS: [u32; 4] = [15, 30, 60, 0];
 pub enum Pending {
     Export,
     CodeQr(i32),
+    BackupPassword,
 }
 
 pub struct State {
@@ -85,6 +89,13 @@ pub struct State {
     pub tray: bool,
     pub window_visible: bool,
     pub browser: browser::Browser,
+    /// When the automatic backup is to be written (a few seconds after the last change).
+    pub backup_due: Cell<Option<Instant>>,
+    pub backup_running: bool,
+    /// What the last backup written in this session contained.
+    pub backup_done: Option<u64>,
+    /// Folder picked in the backup dialog, before the backup is turned on.
+    pub backup_choice: String,
 }
 
 thread_local! {
@@ -149,6 +160,10 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
         tray: false,
         window_visible: false,
         browser: browser::Browser::default(),
+        backup_due: Cell::new(None),
+        backup_running: false,
+        backup_done: None,
+        backup_choice: String::new(),
         vault_path,
     };
     a.set_codes(ModelRc::from(state.code_rows.clone()));
@@ -160,6 +175,8 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     a.set_can_scan_screen(cfg!(windows));
     a.set_tray_supported(cfg!(windows));
     a.set_browser_enabled(state.prefs.browser_enabled);
+    a.set_language_index(if state.prefs.language == i18n::PORTUGUESE { 1 } else { 0 });
+    session::apply_language(&state.prefs.language);
     a.set_page(if vault::exists(&state.vault_path) { Page::Lock } else { Page::Setup });
     STATE.with(|cell| *cell.borrow_mut() = Some(state));
 
@@ -169,6 +186,8 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     transfer::wire(&ui);
     window::wire(&ui);
     browser::wire(&ui);
+    autobackup::wire(&ui);
+    check::wire(&ui);
 
     platform::refresh_autostart();
     browser::start(&ui);
@@ -194,6 +213,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
 
     try_with_state(|s| {
         clear_clipboard_if_ours(s);
+        autobackup::before_quit(s);
         s.vault = None;
     });
     Ok(())
@@ -221,6 +241,7 @@ fn tick(ui: &AppWindow) {
             session::lock_now(ui, s);
             return;
         }
+        autobackup::tick(ui, s);
         let now = otp::now_unix();
         if now != s.last_second {
             s.last_second = now;
@@ -285,6 +306,7 @@ pub fn report(ui: &AppWindow, error: bool, text: impl Into<String>) {
         | Dialog::Pin
         | Dialog::Restore
         | Dialog::Settings
+        | Dialog::Backup
         | Dialog::Browser => {
             if error {
                 a.set_dialog_info("".into());
@@ -323,6 +345,8 @@ pub fn close_dialog(ui: &AppWindow) {
         Dialog::EditLogin => logins::clear_editor(ui),
         Dialog::Qr => a.set_qr_images(ModelRc::default()),
         Dialog::Generator => a.set_gen_result("".into()),
+        Dialog::Backup => a.set_backup_password_shown("".into()),
+        Dialog::Check => a.set_check_rows(ModelRc::default()),
         _ => {}
     }
     a.set_confirm_delete(false);
@@ -342,7 +366,11 @@ pub fn save(ui: &AppWindow, s: &State) -> bool {
             report(ui, true, format!("Could not save: {e}"));
             false
         }
-        _ => true,
+        Some(Ok(())) => {
+            autobackup::changed(s);
+            true
+        }
+        None => true,
     }
 }
 
@@ -467,6 +495,9 @@ pub mod dialogs {
     pub fn save_backup(ui: &AppWindow, name: &str) -> Option<PathBuf> {
         base(ui, "Save backup file").set_file_name(name).add_filter("Authenticator backup", &["json"]).save_file()
     }
+    pub fn pick_folder(ui: &AppWindow, title: &str) -> Option<PathBuf> {
+        base(ui, title).pick_folder()
+    }
 }
 
 /// Development fallback: paths come from environment variables.
@@ -486,5 +517,8 @@ pub mod dialogs {
     }
     pub fn save_backup(_: &AppWindow, name: &str) -> Option<PathBuf> {
         Some(std::env::temp_dir().join(name))
+    }
+    pub fn pick_folder(_: &AppWindow, _title: &str) -> Option<PathBuf> {
+        std::env::var_os("AUTH_DEV_FOLDER").map(PathBuf::from)
     }
 }

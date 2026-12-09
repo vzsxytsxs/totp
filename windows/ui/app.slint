@@ -2,7 +2,7 @@ import { AboutSlint, Button, LineEdit, TextEdit, ComboBox, CheckBox, Switch, Scr
 
 export enum Page { setup, lock, main }
 export enum Section { codes, passwords }
-export enum Dialog { none, add-code, edit-code, edit-login, export, qr, restore, settings, generator, browser, pair, confirm-access, pin, about }
+export enum Dialog { none, add-code, edit-code, edit-login, export, qr, restore, settings, generator, browser, pair, confirm-access, pin, about, backup, check }
 
 export struct CodeRow {
     id: int,
@@ -38,6 +38,14 @@ export struct PickRow {
     title: string,
     subtitle: string,
     checked: bool,
+}
+
+// A login whose password is weak or used more than once.
+export struct CheckRow {
+    id: int,
+    title: string,
+    username: string,
+    issues: string,
 }
 
 export struct BrowserRow {
@@ -165,6 +173,18 @@ export global App {
     in-out property <bool> start-with-windows;
     in-out property <bool> confirm-browser-access;
     in property <bool> tray-supported;
+    in-out property <int> language-index;
+
+    // Automatic backup
+    in property <bool> backup-on;
+    in property <string> backup-folder;
+    in property <string> backup-status;
+    in property <bool> backup-status-error;
+    in property <string> backup-password-shown;
+
+    // Password check
+    in property <[CheckRow]> check-rows;
+    in property <string> check-summary;
 
     // Browser integration
     in-out property <bool> browser-enabled;
@@ -229,6 +249,17 @@ export global App {
     callback settings-changed();
     callback start-with-windows-changed(bool);
     callback change-pin(string, string, string);
+    callback language-changed(int);
+
+    callback open-backup();
+    callback backup-choose-folder();
+    callback backup-enable(string, string);
+    callback backup-now();
+    callback backup-disable();
+    callback backup-reveal();
+
+    callback open-check();
+    callback check-open(int);
 
     callback open-browser();
     callback browser-toggled(bool);
@@ -1827,6 +1858,22 @@ component SettingsDialog inherits DialogFrame {
                 Button { text: "Browser integration…"; clicked => { App.open-browser(); } }
             }
             HSeparator { }
+            SectionTitle { text: "Backup"; }
+            HorizontalLayout {
+                alignment: start;
+                Button { text: "Automatic backup…"; clicked => { App.open-backup(); } }
+            }
+            HSeparator { }
+            SectionTitle { text: "Language"; }
+            HorizontalLayout {
+                alignment: start;
+                ComboBox {
+                    model: ["English", "Português"];
+                    current-index <=> App.language-index;
+                    selected => { App.language-changed(self.current-index); }
+                }
+            }
+            HSeparator { }
             SectionTitle { text: "Change PIN"; }
             current := LineEdit { input-type: password; placeholder-text: "Current PIN or password"; }
             HorizontalLayout {
@@ -1908,6 +1955,121 @@ component BrowserDialog inherits DialogFrame {
                 }
             }
         }
+    }
+}
+
+component BackupSetup inherits VerticalLayout {
+    spacing: 8px;
+    function submit() {
+        App.backup-enable(pw.text, confirm.text);
+    }
+    SectionTitle { text: @tr("Folder"); }
+    HorizontalLayout {
+        spacing: 6px;
+        Rectangle {
+            border-radius: 4px;
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Palette.border;
+            height: 30px;
+            horizontal-stretch: 1;
+            Text {
+                x: 8px;
+                width: parent.width - 16px;
+                text: App.backup-folder == "" ? @tr("No folder chosen") : App.backup-folder;
+                font-size: 12px;
+                overflow: elide;
+                color: App.backup-folder == "" ? Theme.dim : Palette.foreground;
+            }
+        }
+        Button { text: @tr("Choose folder…"); clicked => { App.backup-choose-folder(); } }
+    }
+    SectionTitle { text: @tr("Password of the backup files"); }
+    Hint { text: @tr("You need it to restore a backup, so write it down somewhere safe."); }
+    HorizontalLayout {
+        spacing: 8px;
+        pw := LineEdit { input-type: password; placeholder-text: @tr("Password (at least 8 characters)"); }
+        confirm := LineEdit { input-type: password; placeholder-text: @tr("Repeat password"); accepted => { root.submit(); } }
+    }
+    Messages { }
+    DialogButtons {
+        Button { text: @tr("Cancel"); clicked => { App.close-dialog(); } }
+        Button { text: @tr("Turn on"); primary: true; clicked => { root.submit(); } }
+    }
+}
+
+component BackupStatus inherits VerticalLayout {
+    spacing: 8px;
+    DetailLine {
+        label: @tr("Folder");
+        Text { text: App.backup-folder; overflow: elide; vertical-alignment: center; color: Palette.foreground; horizontal-stretch: 1; }
+    }
+    Text {
+        text: App.backup-status;
+        wrap: word-wrap;
+        color: App.backup-status-error ? Theme.danger : Palette.foreground;
+    }
+    if App.backup-password-shown != "": DetailLine {
+        label: @tr("Password");
+        Text { text: App.backup-password-shown; font-family: "Consolas"; overflow: elide; vertical-alignment: center; color: Palette.foreground; horizontal-stretch: 1; }
+    }
+    Hint { text: @tr("To restore one, use File, Restore backup…, and enter this password."); }
+    Messages { }
+    DialogButtons {
+        Button { text: @tr("Turn off"); clicked => { App.backup-disable(); } }
+        Button { text: @tr("Show password"); clicked => { App.backup-reveal(); } }
+        Button { text: @tr("Back up now"); primary: true; clicked => { App.backup-now(); } }
+    }
+}
+
+component BackupDialog inherits DialogFrame {
+    title: @tr("Automatic backup");
+    dialog-width: 560px;
+    Hint {
+        text: @tr("Keeps an encrypted copy of your 2FA codes and passwords in a folder you choose, written a few seconds after every change. One file per day; the newest 7 are kept. Choose a folder that a sync program copies (OneDrive, Dropbox…) or a USB drive: the app itself never uses the internet.");
+    }
+    if !App.backup-on: BackupSetup { }
+    if App.backup-on: BackupStatus { }
+}
+
+component CheckDialog inherits DialogFrame {
+    title: @tr("Password check");
+    dialog-width: 620px;
+    dialog-height: 560px;
+    Text { text: App.check-summary; wrap: word-wrap; color: Palette.foreground; }
+    Hint { text: @tr("Checked on this PC; nothing is sent anywhere. Click a login to change its password."); }
+    if App.check-rows.length > 0: Rectangle {
+        border-width: 1px;
+        border-color: Palette.border;
+        border-radius: 4px;
+        vertical-stretch: 1;
+        min-height: 120px;
+        preferred-height: 400px;
+        ListView {
+            for row in App.check-rows: Rectangle {
+                height: 52px;
+                background: touch.has-hover ? Theme.faint : transparent;
+                touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { App.check-open(row.id); }
+                }
+                VerticalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    alignment: center;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: row.title; font-weight: 600; overflow: elide; color: Palette.foreground; }
+                        Text { text: row.username; overflow: elide; color: Theme.dim; horizontal-stretch: 1; }
+                    }
+                    Text { text: row.issues; font-size: 12px; overflow: elide; color: Theme.warn; }
+                }
+            }
+        }
+    }
+    DialogButtons {
+        Button { text: @tr("Close"); clicked => { App.close-dialog(); } }
     }
 }
 
@@ -2000,6 +2162,7 @@ export component AppWindow inherits Window {
             MenuItem { title: "Export / back up…"; enabled: root.free; activated => { App.open-export(); } }
             MenuItem { title: "Restore backup…"; enabled: root.free; activated => { App.restore-backup(); } }
             MenuItem { title: "Import passwords from browser (CSV)…"; enabled: root.free; activated => { App.import-csv(); } }
+            MenuItem { title: "Automatic backup…"; enabled: root.free; activated => { App.open-backup(); } }
             MenuSeparator { }
             MenuItem { title: "Settings…"; enabled: root.free; activated => { App.open-settings(); } }
             MenuSeparator { }
@@ -2052,6 +2215,7 @@ export component AppWindow inherits Window {
         Menu {
             title: "Tools";
             MenuItem { title: "Password generator…"; shortcut: @keys(Control + G); enabled: root.free; activated => { App.dialog-error = ""; App.generator-changed(); App.dialog = Dialog.generator; } }
+            MenuItem { title: "Password check…"; enabled: root.free; activated => { App.open-check(); } }
             MenuSeparator { }
             MenuItem { title: "Paste QR code screenshot"; enabled: root.free; activated => { App.section = Section.codes; App.section-changed(); App.paste-image(); } }
             MenuItem { title: "Scan screen for a QR code"; enabled: root.free && App.can-scan-screen; activated => { App.section = Section.codes; App.section-changed(); App.scan-screen(); } }
@@ -2086,6 +2250,8 @@ export component AppWindow inherits Window {
     if App.dialog == Dialog.pair: PairDialog { }
     if App.dialog == Dialog.confirm-access: AccessDialog { }
     if App.dialog == Dialog.about: AboutDialog { }
+    if App.dialog == Dialog.backup: BackupDialog { }
+    if App.dialog == Dialog.check: CheckDialog { }
 
     if App.toast-visible: Rectangle {
         x: (parent.width - self.width) / 2;

@@ -26,6 +26,12 @@ pub fn utc_date(unix: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// Date and time (UTC) of a unix time, "2025-03-31 14:05".
+pub fn utc_time(unix: i64) -> String {
+    let seconds = unix.rem_euclid(86_400);
+    format!("{} {:02}:{:02}", utc_date(unix), seconds / 3600, seconds % 3600 / 60)
+}
+
 #[cfg(not(windows))]
 pub use fallback::*;
 
@@ -223,6 +229,26 @@ mod win {
         super::utc_date(unix)
     }
 
+    /// Local date and time of a unix time ("2025-03-31 14:05").
+    pub fn local_time(unix: i64) -> String {
+        let ticks = (unix.max(0) as u64 + 11_644_473_600) * 10_000_000;
+        let ft = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+        // SAFETY: plain conversions between initialised structs.
+        unsafe {
+            let mut utc: SYSTEMTIME = std::mem::zeroed();
+            let mut local: SYSTEMTIME = std::mem::zeroed();
+            if FileTimeToSystemTime(&ft, &mut utc) != 0
+                && SystemTimeToTzSpecificLocalTime(null(), &utc, &mut local) != 0
+            {
+                return format!(
+                    "{:04}-{:02}-{:02} {:02}:{:02}",
+                    local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute
+                );
+            }
+        }
+        super::utc_time(unix)
+    }
+
     // ---- registry (HKEY_CURRENT_USER only)
 
     pub fn reg_get(subkey: &str, name: Option<&str>) -> Option<String> {
@@ -416,6 +442,9 @@ mod fallback {
     }
     pub fn local_date(unix: i64) -> String {
         super::utc_date(unix)
+    }
+    pub fn local_time(unix: i64) -> String {
+        super::utc_time(unix)
     }
     pub fn autostart_enabled() -> bool {
         false

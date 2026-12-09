@@ -34,7 +34,7 @@ fn qr_image(text: &str) -> Option<slint::Image> {
 
 // ------------------------------------------------------------------ PIN check
 
-fn require_pin(ui: &AppWindow, action: Pending) {
+pub fn require_pin(ui: &AppWindow, action: Pending) {
     let confirmed = with_state(|s| {
         if s.confirmed_until.is_some_and(|t| Instant::now() < t) {
             true
@@ -51,6 +51,7 @@ fn require_pin(ui: &AppWindow, action: Pending) {
         match action {
             Pending::Export => "Exporting shows your secret keys and passwords. Enter your PIN to continue.",
             Pending::CodeQr(_) => "The QR code contains the secret key of this account. Enter your PIN to show it.",
+            Pending::BackupPassword => "Enter your PIN to show the password of the automatic backup.",
         }
         .into(),
     );
@@ -61,6 +62,7 @@ fn run(ui: &AppWindow, action: Pending) {
     match action {
         Pending::Export => open_export(ui),
         Pending::CodeQr(id) => show_code_qr(ui, id),
+        Pending::BackupPassword => autobackup::reveal(ui),
     }
 }
 

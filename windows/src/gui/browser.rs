@@ -406,6 +406,8 @@ fn respond(s: &State, client: &str, request_id: &str, reply: Reply, mut body: Va
         return;
     };
     body["id"] = json!(request_id);
+    // The extension shows its texts in the language of the app.
+    body["lang"] = json!(authenticator::i18n::language());
     let plain = Zeroizing::new(serde_json::to_vec(&body).expect("serializable"));
     let (nonce, data) = browser::seal(&key, client, Direction::Response, &plain);
     reply.send(serde_json::to_vec(&json!({ "type": "response", "nonce": nonce, "data": data })).expect("serializable"));
@@ -481,6 +483,7 @@ fn request(ui: &AppWindow, s: &mut State, envelope: Envelope, reply: Reply) -> b
             }
         }
         "save" => save_login(ui, s, &req),
+        "check" => check_login(s, &req),
         _ => failure("unknown-action"),
     };
     respond(s, &client, &req.id, reply, body);
@@ -555,6 +558,19 @@ fn fill_values(ui: &AppWindow, s: &mut State, login_id: &str, url: &str, fields:
         codes::refresh(ui, s, None);
     }
     body
+}
+
+/// Is the login typed on a page already saved? Lets the extension offer to save it.
+fn check_login(s: &State, req: &Request) -> Value {
+    let Some(site) = Site::parse(&req.url).filter(|site| site.scheme == "https" || site.scheme == "http") else {
+        return failure("bad-url");
+    };
+    if req.password.is_empty() {
+        return failure("empty-password");
+    }
+    let vault = s.vault.as_ref().expect("unlocked");
+    let state = browser::saved_state(&vault.logins, &site.host, req.username.trim(), req.password.as_str());
+    json!({ "ok": true, "state": state })
 }
 
 fn save_login(ui: &AppWindow, s: &mut State, req: &Request) -> Value {

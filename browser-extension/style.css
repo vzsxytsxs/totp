@@ -246,3 +246,18 @@ body.options main {
 .options li {
   margin: 4px 0;
 }
+
+label.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+label.check input {
+  width: auto;
+  margin: 3px 0 0;
+}

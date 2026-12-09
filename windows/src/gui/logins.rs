@@ -151,7 +151,7 @@ fn fill_otp_choices(ui: &AppWindow, s: &mut State, linked: &str) -> i32 {
     index
 }
 
-fn open_editor(ui: &AppWindow, id: i32, confirm_delete: bool) {
+pub fn open_editor(ui: &AppWindow, id: i32, confirm_delete: bool) {
     let a = app(ui);
     let found = with_state(|s| {
         let index = if id >= 0 { Some(index_of(s, id)?) } else { None };

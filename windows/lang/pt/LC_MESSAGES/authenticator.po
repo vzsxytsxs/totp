@@ -1,0 +1,11 @@
+# Portuguese (Brazil) texts of the Authenticator desktop app.
+#
+# One file for everything: the window (ui/app.slint, bundled by the Slint
+# compiler) and the messages written in Rust (looked up by src/i18n.rs).
+# The English text is the key; `{}` marks where a value goes.
+msgid ""
+msgstr ""
+"Language: pt\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
