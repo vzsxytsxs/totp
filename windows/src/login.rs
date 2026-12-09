@@ -1,6 +1,7 @@
 //! Saved website logins (password manager) and the rules that decide which
 //! logins a web page may see.
 
+use crate::tr;
 use serde::{Deserialize, Serialize};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
@@ -49,7 +50,7 @@ pub struct Login {
 impl Login {
     pub fn validate(&self) -> Result<(), String> {
         if self.title.trim().is_empty() && self.url.trim().is_empty() {
-            return Err("A login needs a title or a website".into());
+            return Err(tr!("A login needs a title or a website"));
         }
         let too_long = |s: &str, max: usize| s.chars().count() > max;
         if too_long(&self.title, 256)
@@ -59,7 +60,7 @@ impl Login {
             || too_long(&self.notes, 65536)
             || too_long(&self.otp, 64)
         {
-            return Err("A field is too long".into());
+            return Err(tr!("A field is too long"));
         }
         Ok(())
     }

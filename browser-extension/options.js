@@ -1,4 +1,4 @@
-import { loadLang, localize, onLangChange, t } from "./i18n.js";
+import { dateText, loadLang, localize, onLangChange, t } from "./i18n.js";
 import { AppError, browserName, explain, forgetPairing, getPairing, ping, request, startPairing } from "./protocol.js";
 
 const SITES = ["https://*/*", "http://*/*"];
@@ -19,7 +19,7 @@ async function refresh() {
   $("test-result").textContent = "";
   const pairing = await getPairing();
   if (pairing) {
-    const since = new Date(pairing.since || Date.now()).toLocaleDateString();
+    const since = dateText(pairing.since || Date.now());
     $("connected-text").textContent = t('Connected to Authenticator as "{0}" since {1}.', pairing.name, since);
     view("connected");
   } else {

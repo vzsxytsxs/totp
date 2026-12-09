@@ -1,6 +1,8 @@
 //! QR decoding (screenshots, image files, screen capture) and encoding
 //! (export to Google Authenticator / another device).
 
+use crate::tr;
+
 /// Finds and decodes every QR code in an RGBA image.
 pub fn decode_rgba(width: usize, height: usize, rgba: &[u8]) -> Vec<String> {
     if width == 0 || height == 0 || rgba.len() < width * height * 4 {
@@ -56,7 +58,7 @@ fn decode_luma(width: usize, height: usize, luma: &[u8], invert: bool) -> Vec<St
 }
 
 pub fn decode_file(path: &std::path::Path) -> Result<Vec<String>, String> {
-    let img = image::open(path).map_err(|e| format!("Could not open the image: {e}"))?.to_rgba8();
+    let img = image::open(path).map_err(|e| tr!("Could not open the image: {}", e))?.to_rgba8();
     Ok(decode_rgba(img.width() as usize, img.height() as usize, img.as_raw()))
 }
 

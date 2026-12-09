@@ -123,6 +123,11 @@ pub fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", tr(if n == 1 { one } else { many }))
 }
 
+/// The text for one or for several: `count(n, "1 row skipped.", "{} rows skipped.")`.
+pub fn count(n: usize, one: &str, many: &str) -> String {
+    if n == 1 { tr(one) } else { format(many, &[&n]) }
+}
+
 /// `tr!("Text")` or `tr!("Text with {} and {}", a, b)`: the text in the chosen language.
 #[macro_export]
 macro_rules! tr {
@@ -152,6 +157,97 @@ mod tests {
         assert_eq!(format("{1} before {0}", &[&"a", &"b"]), "b before a");
         assert_eq!(format("no args {} here", &[]), "no args {} here");
         assert_eq!(format("brace { alone", &[&1]), "brace { alone");
+    }
+
+    /// The string literals that are arguments of the call starting at `rest` (just after its `(`).
+    fn literals(rest: &str) -> Vec<String> {
+        let (mut found, mut depth, mut chars) = (Vec::new(), 1, rest.chars());
+        while let Some(c) = chars.next() {
+            match c {
+                '(' => depth += 1,
+                ')' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                '"' => {
+                    let mut raw = String::from('"');
+                    while let Some(c) = chars.next() {
+                        raw.push(c);
+                        match c {
+                            '\\' => raw.extend(chars.next()),
+                            '"' => break,
+                            _ => {}
+                        }
+                    }
+                    if depth == 1 {
+                        found.extend(unquote(&raw));
+                    }
+                }
+                _ => {}
+            }
+        }
+        found
+    }
+
+    /// Every English text the app can show: `@tr("…")` in the window, `tr!("…")`,
+    /// `count(n, "…", "…")` and `plural(n, "…", "…")` in the code.
+    fn texts_of_the_app() -> Vec<String> {
+        fn files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    files(&path, out);
+                } else if path.extension().is_some_and(|e| e == "rs" || e == "slint") {
+                    out.push(path);
+                }
+            }
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut paths = Vec::new();
+        files(&root.join("src"), &mut paths);
+        files(&root.join("ui"), &mut paths);
+        let mut texts = Vec::new();
+        for path in paths {
+            if path.ends_with("i18n.rs") {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).unwrap();
+            for (call, first_only) in [("tr!(", true), ("@tr(", true), ("count(", false), ("plural(", false)] {
+                let mut rest = source.as_str();
+                while let Some(at) = rest.find(call) {
+                    let word_before = rest[..at].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_');
+                    rest = &rest[at + call.len()..];
+                    if word_before && !call.starts_with('@') {
+                        continue;
+                    }
+                    let found = literals(rest);
+                    if first_only {
+                        // Only when the text is the first argument (not `tr!` inside a macro definition).
+                        if rest.trim_start().starts_with('"') {
+                            texts.extend(found.into_iter().next());
+                        }
+                    } else {
+                        texts.extend(found);
+                    }
+                }
+            }
+        }
+        texts.sort();
+        texts.dedup();
+        texts
+    }
+
+    #[test]
+    fn every_text_of_the_app_is_translated() {
+        let table: HashMap<String, String> = parse_po(PO).into_iter().collect();
+        let texts = texts_of_the_app();
+        assert!(texts.len() > 300, "the texts of the app were not found");
+        let missing: Vec<&String> = texts.iter().filter(|text| table.get(*text).is_none_or(|v| v.is_empty())).collect();
+        assert!(missing.is_empty(), "no Portuguese text for: {missing:#?}");
+        let unused: Vec<&String> = table.keys().filter(|key| !texts.contains(key)).collect();
+        assert!(unused.is_empty(), "translations of texts that are gone: {unused:#?}");
     }
 
     #[test]

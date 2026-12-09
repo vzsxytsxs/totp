@@ -1,6 +1,7 @@
 //! Importing passwords exported by browsers and other password managers
 //! (Chrome, Edge, Thorium, Brave, Firefox, Bitwarden, KeePassXC...).
 
+use crate::tr;
 use crate::base32;
 use crate::login::{Login, Password};
 use crate::otp::{self, Account, Algorithm, OtpKind, Secret};
@@ -66,7 +67,7 @@ fn column(header: &[String], names: &[&str]) -> Option<usize> {
 pub fn import(text: &str) -> Result<CsvImport, String> {
     let rows = parse_rows(text);
     let Some((header, records)) = rows.split_first() else {
-        return Err("The file is empty".into());
+        return Err(tr!("The file is empty"));
     };
     let title = column(header, &["name", "title"]);
     let url = column(header, &["url", "login_uri", "website", "uri", "web site", "origin"]);
@@ -77,7 +78,7 @@ pub fn import(text: &str) -> Result<CsvImport, String> {
     let kind = column(header, &["type"]);
     if password.is_none() || (username.is_none() && url.is_none()) {
         return Err(
-            "This file does not look like a password export (no \"password\" and \"username\"/\"url\" columns)".into(),
+            tr!("This file does not look like a password export (no \"password\" and \"username\"/\"url\" columns)"),
         );
     }
 

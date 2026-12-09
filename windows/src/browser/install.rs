@@ -2,6 +2,7 @@
 //! unpacked"), the native messaging host and its registration with the
 //! browsers. Nothing is downloaded; everything is inside this program.
 
+use crate::tr;
 use std::path::{Path, PathBuf};
 
 use super::{HOST_NAME, extension_origin};
@@ -92,7 +93,7 @@ fn host_image() -> Result<Vec<u8>, String> {
 
 /// Changes the PE "subsystem" field from GUI (2) to console (3).
 pub fn set_console_subsystem(image: &mut [u8]) -> Result<(), String> {
-    let bad = || "Unexpected program file format".to_string();
+    let bad = || tr!("Unexpected program file format");
     if image.get(..2) != Some(b"MZ") {
         return Err(bad());
     }
@@ -127,8 +128,8 @@ fn host_manifest(host: &Path) -> Vec<u8> {
 /// Installs or updates everything. Safe to call on every start.
 pub fn install() -> Result<Paths, String> {
     let paths = paths();
-    let failed = |what: &str, e: &dyn std::fmt::Display| format!("Could not {what}: {e}");
-    extract_extension(&paths).map_err(|e| failed("write the extension files", &e))?;
+    let failed = |what: String, e: &dyn std::fmt::Display| format!("{what}: {e}");
+    extract_extension(&paths).map_err(|e| failed(tr!("Could not write the extension files"), &e))?;
 
     #[cfg(windows)]
     {
@@ -136,18 +137,18 @@ pub fn install() -> Result<Paths, String> {
         if let Err(e) = write_if_changed(&paths.host, &image) {
             // The browser may be running the old copy; it is updated next time.
             if !paths.host.exists() {
-                return Err(failed("install the browser helper", &e));
+                return Err(failed(tr!("Could not install the browser helper"), &e));
             }
         }
         let app = std::env::current_exe().map_err(|e| e.to_string())?;
         write_if_changed(&paths.root.join("app-path.txt"), app.to_string_lossy().as_bytes())
-            .map_err(|e| failed("install the browser helper", &e))?;
+            .map_err(|e| failed(tr!("Could not install the browser helper"), &e))?;
         write_if_changed(&paths.manifest, &host_manifest(&paths.host))
-            .map_err(|e| failed("install the browser helper", &e))?;
+            .map_err(|e| failed(tr!("Could not install the browser helper"), &e))?;
         let manifest = paths.manifest.to_string_lossy().into_owned();
         for key in BROWSER_KEYS {
             crate::platform::reg_set(&format!(r"{key}\NativeMessagingHosts\{HOST_NAME}"), None, &manifest)
-                .map_err(|e| failed("register the browser helper", &e))?;
+                .map_err(|e| failed(tr!("Could not register the browser helper"), &e))?;
         }
     }
 
@@ -155,10 +156,10 @@ pub fn install() -> Result<Paths, String> {
     {
         // Development: the browser runs this program directly.
         let app = std::env::current_exe().map_err(|e| e.to_string())?;
-        write_if_changed(&paths.manifest, &host_manifest(&app)).map_err(|e| failed("write the host manifest", &e))?;
+        write_if_changed(&paths.manifest, &host_manifest(&app)).map_err(|e| failed(tr!("Could not write the host manifest"), &e))?;
         if let Some(dir) = std::env::var_os("AUTH_DEV_NM_DIR") {
             let target = PathBuf::from(dir).join(format!("{HOST_NAME}.json"));
-            write_if_changed(&target, &host_manifest(&app)).map_err(|e| failed("write the host manifest", &e))?;
+            write_if_changed(&target, &host_manifest(&app)).map_err(|e| failed(tr!("Could not write the host manifest"), &e))?;
         }
     }
     Ok(paths)

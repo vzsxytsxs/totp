@@ -78,8 +78,8 @@ pub fn hide(ui: &AppWindow) {
             s.prefs.tray_hint_shown = true;
             let _ = s.prefs.save();
             tray::notify(
-                "Authenticator is still running",
-                "Click the icon here to open it. To quit, right-click it and choose Quit.",
+                &tr!("Authenticator is still running"),
+                &tr!("Click the icon here to open it. To quit, right-click it and choose Quit."),
             );
         }
     });

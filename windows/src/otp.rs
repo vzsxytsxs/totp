@@ -1,6 +1,7 @@
 //! Accounts, TOTP/HOTP code generation (RFC 4226 / RFC 6238) and
 //! `otpauth://` URI parsing.
 
+use crate::tr;
 use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use zeroize::{Zeroize, ZeroizeOnDrop};
@@ -121,16 +122,16 @@ impl Account {
     /// Validates parameters coming from untrusted input (URIs, backups, QR codes).
     pub fn validate(&self) -> Result<(), String> {
         if self.secret.bytes().is_empty() {
-            return Err("Secret is empty".into());
+            return Err(tr!("Secret is empty"));
         }
         if !(6..=8).contains(&self.digits) {
-            return Err(format!("Unsupported number of digits: {}", self.digits));
+            return Err(tr!("Unsupported number of digits: {}", self.digits));
         }
         if self.kind == OtpKind::Totp && !(1..=600).contains(&self.period) {
-            return Err(format!("Unsupported period: {}", self.period));
+            return Err(tr!("Unsupported period: {}", self.period));
         }
         if self.issuer.chars().count() > 256 || self.name.chars().count() > 256 {
-            return Err("Name or issuer is too long".into());
+            return Err(tr!("Name or issuer is too long"));
         }
         Ok(())
     }
@@ -144,7 +145,7 @@ impl Account {
         match (self.issuer.is_empty(), self.name.is_empty()) {
             (false, _) => self.issuer.clone(),
             (true, false) => self.name.clone(),
-            (true, true) => "(no name)".into(),
+            (true, true) => tr!("(no name)"),
         }
     }
 
@@ -265,12 +266,12 @@ pub fn query_pairs(query: &str) -> Vec<(String, String)> {
 /// Parses `otpauth://totp/Issuer:name?secret=...&issuer=...`.
 pub fn parse_otpauth(uri: &str) -> Result<Account, String> {
     let uri = uri.trim();
-    let rest = strip_prefix_ci(uri, "otpauth://").ok_or("Not an otpauth:// link")?;
-    let (kind_str, rest) = rest.split_once('/').ok_or("Malformed otpauth link")?;
+    let rest = strip_prefix_ci(uri, "otpauth://").ok_or_else(|| tr!("Not an otpauth:// link"))?;
+    let (kind_str, rest) = rest.split_once('/').ok_or_else(|| tr!("Malformed otpauth link"))?;
     let kind = match kind_str.to_ascii_lowercase().as_str() {
         "totp" => OtpKind::Totp,
         "hotp" => OtpKind::Hotp,
-        other => return Err(format!("Unsupported OTP type '{other}'")),
+        other => return Err(tr!("Unsupported OTP type '{}'", other)),
     };
     let (label, query) = rest.split_once('?').unwrap_or((rest, ""));
     let label = percent_decode(label, false);
@@ -289,17 +290,17 @@ pub fn parse_otpauth(uri: &str) -> Result<Account, String> {
             "secret" => secret = Some(base32::decode(&value)?),
             "issuer" if !value.trim().is_empty() => issuer = value.trim().to_string(),
             "algorithm" => {
-                algorithm = Algorithm::parse(&value).ok_or_else(|| format!("Unsupported algorithm '{value}'"))?
+                algorithm = Algorithm::parse(&value).ok_or_else(|| tr!("Unsupported algorithm '{}'", value))?
             }
-            "digits" => digits = value.trim().parse().map_err(|_| "Invalid digits value")?,
-            "period" => period = value.trim().parse().map_err(|_| "Invalid period value")?,
-            "counter" => counter = Some(value.trim().parse().map_err(|_| "Invalid counter value")?),
+            "digits" => digits = value.trim().parse().map_err(|_| tr!("Invalid digits value"))?,
+            "period" => period = value.trim().parse().map_err(|_| tr!("Invalid period value"))?,
+            "counter" => counter = Some(value.trim().parse().map_err(|_| tr!("Invalid counter value"))?),
             _ => {}
         }
     }
-    let secret = secret.ok_or("The link has no secret")?;
+    let secret = secret.ok_or_else(|| tr!("The link has no secret"))?;
     if kind == OtpKind::Hotp && counter.is_none() {
-        return Err("HOTP link has no counter".into());
+        return Err(tr!("HOTP link has no counter"));
     }
     let account = Account {
         id: String::new(),

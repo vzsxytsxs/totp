@@ -43,7 +43,7 @@
     const shadow = host.attachShadow({ mode: "closed" });
     const box = document.createElement("div");
     box.style.cssText =
-      "position:fixed;top:16px;right:16px;z-index:2147483647;width:340px;max-width:calc(100vw - 32px);box-sizing:border-box;" +
+      "position:fixed;bottom:16px;right:16px;z-index:2147483647;width:340px;max-width:calc(100vw - 32px);box-sizing:border-box;" +
       "padding:14px 16px;border-radius:10px;background:#1e293b;color:#fff;font:13px/1.45 system-ui,sans-serif;" +
       "box-shadow:0 8px 30px #0006;border-left:4px solid #2563eb;";
     const brand = document.createElement("div");

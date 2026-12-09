@@ -69,6 +69,8 @@ const PT = {
     "Perguntar se quero salvar quando eu entrar com um login que ainda não está no Authenticator",
   "For this, the browser asks you to let the extension read the websites you visit: it needs to see the sign-in form when you send it. What you type is only compared with the Authenticator app on this PC; nothing goes over the internet. While Authenticator is locked, nothing is asked.":
     "Para isso, o navegador pede que você deixe a extensão ler os sites que você visita: ela precisa ver o formulário de login quando você o envia. O que você digita só é comparado com o app Authenticator neste PC; nada vai pela internet. Enquanto o Authenticator está bloqueado, nada é perguntado.",
+  "Tip: turn off the browser's own offer to save passwords (in its settings, under Passwords), so the two do not ask at the same time.":
+    "Dica: desligue a oferta do próprio navegador para salvar senhas (nas configurações dele, em Senhas), para os dois não perguntarem ao mesmo tempo.",
   "The permission was not given, so this stays off.": "A permissão não foi dada, então isto continua desligado.",
   "Never asked on: {0}": "Nunca perguntar em: {0}",
   "Ask again on these sites": "Voltar a perguntar nesses sites",
@@ -124,6 +126,11 @@ export async function rememberLang(code) {
 export function t(text, ...args) {
   const pattern = (lang === "pt" && PT[text]) || text;
   return pattern.replace(/\{(\d)\}/g, (whole, index) => (index in args ? String(args[index]) : whole));
+}
+
+/** A date written the way the chosen language does. */
+export function dateText(time) {
+  return new Date(time).toLocaleDateString(lang === "pt" ? "pt-BR" : "en-US");
 }
 
 /** Translates the elements marked with `data-t` (their English text is the key). */

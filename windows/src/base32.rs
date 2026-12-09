@@ -1,5 +1,7 @@
 //! RFC 4648 base32 (the encoding used for OTP secrets).
 
+use crate::tr;
+
 const ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 /// Encodes without padding, upper case (the form authenticator apps expect).
@@ -38,13 +40,13 @@ pub fn decode(input: &str) -> Result<Vec<u8>, String> {
             continue;
         }
         if seen_padding {
-            return Err("Invalid secret: characters after '=' padding".into());
+            return Err(tr!("Invalid secret: characters after '=' padding"));
         }
         let value = match c.to_ascii_uppercase() {
             ch @ 'A'..='Z' => ch as u32 - 'A' as u32,
             ch @ '2'..='7' => ch as u32 - '2' as u32 + 26,
             _ => {
-                return Err(format!("Invalid character '{c}' in secret (allowed: A-Z, 2-7)"));
+                return Err(tr!("Invalid character '{}' in secret (allowed: A-Z, 2-7)", c));
             }
         };
         count += 1;
@@ -56,7 +58,7 @@ pub fn decode(input: &str) -> Result<Vec<u8>, String> {
         }
     }
     if count == 0 {
-        return Err("Secret is empty".into());
+        return Err(tr!("Secret is empty"));
     }
     Ok(out)
 }

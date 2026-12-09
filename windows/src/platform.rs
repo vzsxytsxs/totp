@@ -1,6 +1,7 @@
 //! OS integration. Real implementations are for Windows; the fallbacks only
 //! exist so the app can be built and tested on other systems.
 
+
 /// Captured screen in RGBA.
 pub struct Capture {
     pub width: usize,
@@ -97,9 +98,9 @@ mod win {
         };
         if ok == 0 || output.pbData.is_null() {
             return Err(if protect {
-                "Windows refused to encrypt the data (DPAPI)".into()
+                crate::tr!("Windows refused to encrypt the data (DPAPI)")
             } else {
-                "This file belongs to another Windows user or computer".into()
+                crate::tr!("This file belongs to another Windows user or computer")
             });
         }
         // SAFETY: Windows returned a buffer of cbData bytes.
@@ -294,7 +295,7 @@ mod win {
                 (data.len() * 2) as u32,
             )
         };
-        if status == ERROR_SUCCESS { Ok(()) } else { Err(format!("registry error {status}")) }
+        if status == ERROR_SUCCESS { Ok(()) } else { Err(crate::tr!("registry error {}", status)) }
     }
 
     pub fn reg_delete_value(subkey: &str, name: &str) {
@@ -324,7 +325,7 @@ mod win {
 
     pub fn set_autostart(enabled: bool) -> Result<(), String> {
         if enabled {
-            let command = autostart_command().ok_or("Could not find the program file")?;
+            let command = autostart_command().ok_or_else(|| crate::tr!("Could not find the program file"))?;
             reg_set(RUN_KEY, Some(RUN_VALUE), &command)
         } else {
             reg_delete_value(RUN_KEY, RUN_VALUE);
@@ -450,7 +451,7 @@ mod fallback {
         false
     }
     pub fn set_autostart(_enabled: bool) -> Result<(), String> {
-        Err("Only available on Windows".into())
+        Err(crate::tr!("Only available on Windows"))
     }
     pub fn refresh_autostart() {}
 }

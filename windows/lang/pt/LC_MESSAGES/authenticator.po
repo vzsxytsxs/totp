@@ -3,9 +3,1308 @@
 # One file for everything: the window (ui/app.slint, bundled by the Slint
 # compiler) and the messages written in Rust (looked up by src/i18n.rs).
 # The English text is the key; `{}` marks where a value goes.
+# `cargo test` fails when a text of the app has no translation here.
 msgid ""
 msgstr ""
 "Language: pt\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "Welcome to Authenticator"
+msgstr "Bem-vindo ao Authenticator"
+
+msgid "Create a PIN or password to protect your 2FA codes and passwords. If you forget it, what is stored on this PC cannot be recovered, so keep a backup."
+msgstr "Crie um PIN ou senha para proteger seus códigos 2FA e senhas. Se você esquecer, o que está guardado neste PC não pode ser recuperado; por isso, mantenha um backup."
+
+msgid "New PIN or password (at least 4 characters)"
+msgstr "Novo PIN ou senha (pelo menos 4 caracteres)"
+
+msgid "Repeat PIN or password"
+msgstr "Repita o PIN ou senha"
+
+msgid "Create"
+msgstr "Criar"
+
+msgid "Authenticator is locked"
+msgstr "O Authenticator está bloqueado"
+
+msgid "Enter your PIN or password."
+msgstr "Digite seu PIN ou senha."
+
+msgid "PIN or password"
+msgstr "PIN ou senha"
+
+msgid "Unlock"
+msgstr "Desbloquear"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Forgot your PIN?"
+msgstr "Esqueceu o PIN?"
+
+msgid "Without the PIN nothing can be decrypted. Resetting deletes every 2FA code and password stored on this PC. You can restore them afterwards from a backup file."
+msgstr "Sem o PIN nada pode ser descriptografado. Redefinir apaga todos os códigos 2FA e senhas guardados neste PC. Depois você pode restaurá-los de um arquivo de backup."
+
+msgid "Type DELETE to confirm"
+msgstr "Digite DELETE para confirmar"
+
+msgid "Delete everything and start over"
+msgstr "Apagar tudo e começar de novo"
+
+msgid "Add code"
+msgstr "Adicionar código"
+
+msgid "Add password"
+msgstr "Adicionar senha"
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Delete"
+msgstr "Excluir"
+
+msgid "Copy code"
+msgstr "Copiar código"
+
+msgid "Copy password"
+msgstr "Copiar senha"
+
+msgid "Copy user"
+msgstr "Copiar usuário"
+
+msgid "Copy 2FA"
+msgstr "Copiar 2FA"
+
+msgid "Show QR"
+msgstr "Mostrar QR"
+
+msgid "Export"
+msgstr "Exportar"
+
+msgid "Lock"
+msgstr "Bloquear"
+
+msgid "Search (Ctrl+F)"
+msgstr "Buscar (Ctrl+F)"
+
+msgid "2FA codes"
+msgstr "Códigos 2FA"
+
+msgid "Passwords"
+msgstr "Senhas"
+
+msgid "Browser: on"
+msgstr "Navegador: ligado"
+
+msgid "Browser: off"
+msgstr "Navegador: desligado"
+
+msgid "Next code"
+msgstr "Próximo código"
+
+msgid "Show QR code…"
+msgstr "Mostrar código QR…"
+
+msgid "Edit…"
+msgstr "Editar…"
+
+msgid "Delete…"
+msgstr "Excluir…"
+
+msgid "Copy username"
+msgstr "Copiar usuário"
+
+msgid "Copy 2FA code"
+msgstr "Copiar código 2FA"
+
+msgid "Open website"
+msgstr "Abrir site"
+
+msgid "SERVICE"
+msgstr "SERVIÇO"
+
+msgid "ACCOUNT"
+msgstr "CONTA"
+
+msgid "CODE"
+msgstr "CÓDIGO"
+
+msgid "TIME"
+msgstr "TEMPO"
+
+msgid "No 2FA codes yet"
+msgstr "Nenhum código 2FA ainda"
+
+msgid "Add one from a QR code screenshot (Win+Shift+S, then Ctrl+V here), a setup key, or import everything from Google Authenticator."
+msgstr "Adicione um a partir de uma captura de tela do código QR (Win+Shift+S e depois Ctrl+V aqui), de uma chave de configuração, ou importe tudo do Google Authenticator."
+
+msgid "Add 2FA code"
+msgstr "Adicionar código 2FA"
+
+msgid "Restore backup…"
+msgstr "Restaurar backup…"
+
+msgid "Nothing found"
+msgstr "Nada encontrado"
+
+msgid "No 2FA code matches \"{}\"."
+msgstr "Nenhum código 2FA corresponde a \"{}\"."
+
+msgid "TITLE"
+msgstr "TÍTULO"
+
+msgid "USERNAME"
+msgstr "USUÁRIO"
+
+msgid "WEBSITE"
+msgstr "SITE"
+
+msgid "MODIFIED"
+msgstr "ALTERADO"
+
+msgid "No passwords yet"
+msgstr "Nenhuma senha ainda"
+
+msgid "Save the logins of your websites here. With the browser extension, Authenticator can fill them in for you while it is unlocked."
+msgstr "Guarde aqui os logins dos seus sites. Com a extensão do navegador, o Authenticator pode preenchê-los para você enquanto estiver desbloqueado."
+
+msgid "Import from browser (CSV)…"
+msgstr "Importar do navegador (CSV)…"
+
+msgid "No password matches \"{}\"."
+msgstr "Nenhuma senha corresponde a \"{}\"."
+
+msgid "Used by the saved login {}."
+msgstr "Usado pelo login salvo {}."
+
+msgid "Username"
+msgstr "Usuário"
+
+msgid "Password"
+msgstr "Senha"
+
+msgid "Hide password"
+msgstr "Ocultar senha"
+
+msgid "Show password"
+msgstr "Mostrar senha"
+
+msgid "Website"
+msgstr "Site"
+
+msgid "2FA code"
+msgstr "Código 2FA"
+
+msgid "Notes"
+msgstr "Notas"
+
+msgid "1 code"
+msgstr "1 código"
+
+msgid "{} codes"
+msgstr "{} códigos"
+
+msgid "1 password"
+msgstr "1 senha"
+
+msgid "{} passwords"
+msgstr "{} senhas"
+
+msgid "{} of {}"
+msgstr "{} de {}"
+
+msgid "Browser integration: {}"
+msgstr "Integração com o navegador: {}"
+
+msgid "Close"
+msgstr "Fechar"
+
+msgid "From a QR code"
+msgstr "De um código QR"
+
+msgid "Works with a website's setup QR code and with Google Authenticator's \"Transfer accounts\" export codes (add each code in turn)."
+msgstr "Funciona com o código QR de configuração de um site e com os códigos de exportação \"Transferir contas\" do Google Authenticator (adicione um código de cada vez)."
+
+msgid "Paste screenshot (Ctrl+V)"
+msgstr "Colar captura de tela (Ctrl+V)"
+
+msgid "Scan screen"
+msgstr "Ler a tela"
+
+msgid "Open image…"
+msgstr "Abrir imagem…"
+
+msgid "Tip: press Win+Shift+S, select the QR code, then press Ctrl+V here."
+msgstr "Dica: aperte Win+Shift+S, selecione o código QR e depois aperte Ctrl+V aqui."
+
+msgid "Setup key"
+msgstr "Chave de configuração"
+
+msgid "Service (e.g. GitHub)"
+msgstr "Serviço (ex.: GitHub)"
+
+msgid "Account (e.g. you@example.com)"
+msgstr "Conta (ex.: voce@exemplo.com)"
+
+msgid "Secret key"
+msgstr "Chave secreta"
+
+msgid "Advanced options"
+msgstr "Opções avançadas"
+
+msgid "TOTP (time)"
+msgstr "TOTP (tempo)"
+
+msgid "HOTP (counter)"
+msgstr "HOTP (contador)"
+
+msgid "6 digits"
+msgstr "6 dígitos"
+
+msgid "7 digits"
+msgstr "7 dígitos"
+
+msgid "8 digits"
+msgstr "8 dígitos"
+
+msgid "Period (s)"
+msgstr "Período (s)"
+
+msgid "Counter"
+msgstr "Contador"
+
+msgid "Add"
+msgstr "Adicionar"
+
+msgid "Link"
+msgstr "Link"
+
+msgid "otpauth://… or otpauth-migration://…"
+msgstr "otpauth://… ou otpauth-migration://…"
+
+msgid "Add from link"
+msgstr "Adicionar do link"
+
+msgid "Moving from another device?"
+msgstr "Vindo de outro aparelho?"
+
+msgid "Restore backup file…"
+msgstr "Restaurar arquivo de backup…"
+
+msgid "Delete 2FA code?"
+msgstr "Excluir o código 2FA?"
+
+msgid "Edit 2FA code"
+msgstr "Editar código 2FA"
+
+msgid "Service"
+msgstr "Serviço"
+
+msgid "Account"
+msgstr "Conta"
+
+msgid "\"{}\" will be removed from this PC. Make sure you can still sign in another way (for example, the code is also on your phone), or you may lose access to the account."
+msgstr "\"{}\" será removido deste PC. Confirme que você ainda consegue entrar de outro jeito (por exemplo, o código também está no seu celular), ou você pode perder o acesso à conta."
+
+msgid "Save"
+msgstr "Salvar"
+
+msgid "Length"
+msgstr "Tamanho"
+
+msgid "Avoid look-alike characters (Il1O0)"
+msgstr "Evitar caracteres parecidos (Il1O0)"
+
+msgid "Delete password?"
+msgstr "Excluir a senha?"
+
+msgid "Edit password"
+msgstr "Editar senha"
+
+msgid "\"{}\" will be deleted. If it is not saved anywhere else, you will need the website's \"forgot password\" option to get back in."
+msgstr "\"{}\" será excluída. Se ela não estiver guardada em outro lugar, você vai precisar da opção \"esqueci a senha\" do site para entrar de novo."
+
+msgid "Title"
+msgstr "Título"
+
+msgid "Name shown in the list (optional)"
+msgstr "Nome mostrado na lista (opcional)"
+
+msgid "Username or email"
+msgstr "Usuário ou e-mail"
+
+msgid "Generate a password"
+msgstr "Gerar uma senha"
+
+msgid "Hide generator options"
+msgstr "Ocultar opções do gerador"
+
+msgid "Generator options"
+msgstr "Opções do gerador"
+
+msgid "Password generator"
+msgstr "Gerador de senhas"
+
+msgid "New password"
+msgstr "Nova senha"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Export and transfer"
+msgstr "Exportar e transferir"
+
+msgid "2FA codes ({}/{})"
+msgstr "Códigos 2FA ({}/{})"
+
+msgid "All"
+msgstr "Todos"
+
+msgid "None"
+msgstr "Nenhum"
+
+msgid "Passwords ({}/{})"
+msgstr "Senhas ({}/{})"
+
+msgid "QR codes"
+msgstr "Códigos QR"
+
+msgid "For Google Authenticator, this app on Android and most authenticators. 2FA codes only. Anyone who sees them can copy your accounts."
+msgstr "Para o Google Authenticator, este app no Android e a maioria dos autenticadores. Só códigos 2FA. Quem vir os códigos pode copiar suas contas."
+
+msgid "Show QR codes…"
+msgstr "Mostrar códigos QR…"
+
+msgid "Encrypted backup file"
+msgstr "Arquivo de backup criptografado"
+
+msgid "The selected codes and passwords, protected by a password (Argon2id + AES-256). Opens in this app on Android or another PC."
+msgstr "Os códigos e senhas selecionados, protegidos por uma senha (Argon2id + AES-256). Abre neste app no Android ou em outro PC."
+
+msgid "Backup password (8+ characters)"
+msgstr "Senha do backup (8 ou mais caracteres)"
+
+msgid "Repeat password"
+msgstr "Repita a senha"
+
+msgid "Save backup file…"
+msgstr "Salvar arquivo de backup…"
+
+msgid "Scan it with Google Authenticator, this app on Android or any other authenticator app."
+msgstr "Leia com o Google Authenticator, com este app no Android ou com qualquer outro app autenticador."
+
+msgid "In Google Authenticator: Transfer accounts → Import accounts. In this app on Android: + → Scan QR code."
+msgstr "No Google Authenticator: Transferir contas → Importar contas. Neste app no Android: + → Ler código QR."
+
+msgid "QR code"
+msgstr "Código QR"
+
+msgid "Code {} of {}"
+msgstr "Código {} de {}"
+
+msgid "Anyone who sees this code can copy the account. Close it when you are done."
+msgstr "Quem vir este código pode copiar a conta. Feche quando terminar."
+
+msgid "Copy setup key"
+msgstr "Copiar chave de configuração"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Next"
+msgstr "Próximo"
+
+msgid "Done"
+msgstr "Concluído"
+
+msgid "Confirm it's you"
+msgstr "Confirme que é você"
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Restore backup"
+msgstr "Restaurar backup"
+
+msgid "Enter the password used when the backup was created. Codes and passwords are added to the ones already here; nothing is deleted."
+msgstr "Digite a senha usada quando o backup foi criado. Os códigos e senhas são somados aos que já estão aqui; nada é apagado."
+
+msgid "Backup password"
+msgstr "Senha do backup"
+
+msgid "Restore"
+msgstr "Restaurar"
+
+msgid "Settings"
+msgstr "Configurações"
+
+msgid "Security"
+msgstr "Segurança"
+
+msgid "Lock automatically"
+msgstr "Bloquear sozinho"
+
+msgid "After 1 minute without use"
+msgstr "Após 1 minuto sem uso"
+
+msgid "After 5 minutes without use"
+msgstr "Após 5 minutos sem uso"
+
+msgid "After 15 minutes without use"
+msgstr "Após 15 minutos sem uso"
+
+msgid "After 1 hour without use"
+msgstr "Após 1 hora sem uso"
+
+msgid "Never"
+msgstr "Nunca"
+
+msgid "Clipboard"
+msgstr "Área de transferência"
+
+msgid "Clear clipboard after 15 seconds"
+msgstr "Limpar a área de transferência após 15 segundos"
+
+msgid "Clear clipboard after 30 seconds"
+msgstr "Limpar a área de transferência após 30 segundos"
+
+msgid "Clear clipboard after 60 seconds"
+msgstr "Limpar a área de transferência após 60 segundos"
+
+msgid "Never clear clipboard"
+msgstr "Nunca limpar a área de transferência"
+
+msgid "Lock when Windows locks or goes to sleep"
+msgstr "Bloquear quando o Windows for bloqueado ou suspenso"
+
+msgid "Hide this window from screenshots and screen sharing"
+msgstr "Esconder esta janela de capturas e compartilhamento de tela"
+
+msgid "Windows"
+msgstr "Windows"
+
+msgid "Keep running in the notification area when closed"
+msgstr "Continuar na área de notificação ao fechar"
+
+msgid "Start with Windows (locked, in the notification area)"
+msgstr "Iniciar com o Windows (bloqueado, na área de notificação)"
+
+msgid "Browser extension"
+msgstr "Extensão do navegador"
+
+msgid "Ask me in this window before giving a password to the browser"
+msgstr "Perguntar nesta janela antes de entregar uma senha ao navegador"
+
+msgid "Browser integration…"
+msgstr "Integração com o navegador…"
+
+msgid "Backup"
+msgstr "Backup"
+
+msgid "Automatic backup…"
+msgstr "Backup automático…"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Change PIN"
+msgstr "Trocar PIN"
+
+msgid "Current PIN or password"
+msgstr "PIN ou senha atual"
+
+msgid "New PIN or password"
+msgstr "Novo PIN ou senha"
+
+msgid "Repeat new PIN"
+msgstr "Repita o novo PIN"
+
+msgid "Browser integration"
+msgstr "Integração com o navegador"
+
+msgid "The Authenticator extension fills in your saved logins and 2FA codes on websites. It talks only to this app, on this PC, and only while the app is unlocked. Nothing goes over the internet."
+msgstr "A extensão do Authenticator preenche seus logins salvos e códigos 2FA nos sites. Ela fala só com este app, neste PC, e só enquanto o app está desbloqueado. Nada vai pela internet."
+
+msgid "Allow the browser extension to connect"
+msgstr "Permitir que a extensão do navegador se conecte"
+
+msgid "Install the extension (once per browser)"
+msgstr "Instalar a extensão (uma vez por navegador)"
+
+msgid "Works in Chromium-based browsers: Thorium, Chrome, Edge, Brave, Vivaldi, Opera."
+msgstr "Funciona em navegadores baseados no Chromium: Thorium, Chrome, Edge, Brave, Vivaldi, Opera."
+
+msgid "1. Open the extensions page (thorium://extensions, chrome://extensions or edge://extensions)."
+msgstr "1. Abra a página de extensões (thorium://extensions, chrome://extensions ou edge://extensions)."
+
+msgid "2. Turn on \"Developer mode\"."
+msgstr "2. Ligue o \"Modo do desenvolvedor\"."
+
+msgid "3. Click \"Load unpacked\" and choose this folder:"
+msgstr "3. Clique em \"Carregar sem compactação\" e escolha esta pasta:"
+
+msgid "Open folder"
+msgstr "Abrir pasta"
+
+msgid "4. The extension opens its settings: click \"Connect\" there, then \"Allow\" here if both show the same code."
+msgstr "4. A extensão abre as configurações dela: clique em \"Conectar\" lá e depois em \"Permitir\" aqui, se os dois mostrarem o mesmo código."
+
+msgid "Shortcut on a login page: Ctrl+Shift+U fills the login (and the 2FA code on the next page)."
+msgstr "Atalho numa página de login: Ctrl+Shift+U preenche o login (e o código 2FA na página seguinte)."
+
+msgid "Connected browsers"
+msgstr "Navegadores conectados"
+
+msgid "None yet."
+msgstr "Nenhum ainda."
+
+msgid "Disconnect"
+msgstr "Desconectar"
+
+msgid "Folder"
+msgstr "Pasta"
+
+msgid "No folder chosen"
+msgstr "Nenhuma pasta escolhida"
+
+msgid "Choose folder…"
+msgstr "Escolher pasta…"
+
+msgid "Password of the backup files"
+msgstr "Senha dos arquivos de backup"
+
+msgid "You need it to restore a backup, so write it down somewhere safe."
+msgstr "Você precisa dela para restaurar um backup; anote em um lugar seguro."
+
+msgid "Password (at least 8 characters)"
+msgstr "Senha (pelo menos 8 caracteres)"
+
+msgid "Turn on"
+msgstr "Ligar"
+
+msgid "To restore one, use File, Restore backup…, and enter this password."
+msgstr "Para restaurar um, use Arquivo, Restaurar backup…, e digite esta senha."
+
+msgid "Turn off"
+msgstr "Desligar"
+
+msgid "Back up now"
+msgstr "Fazer backup agora"
+
+msgid "Automatic backup"
+msgstr "Backup automático"
+
+msgid "Keeps an encrypted copy of your 2FA codes and passwords in a folder you choose, written a few seconds after every change. One file per day; the newest 7 are kept. Choose a folder that a sync program copies (OneDrive, Dropbox…) or a USB drive: the app itself never uses the internet."
+msgstr "Mantém uma cópia criptografada dos seus códigos 2FA e senhas em uma pasta que você escolhe, gravada alguns segundos depois de cada mudança. Um arquivo por dia; os 7 mais novos são mantidos. Escolha uma pasta que um programa de sincronização copie (OneDrive, Dropbox…) ou um pendrive: o app em si nunca usa a internet."
+
+msgid "Password check"
+msgstr "Verificação de senhas"
+
+msgid "Checked on this PC; nothing is sent anywhere. Click a login to change its password."
+msgstr "Verificado neste PC; nada é enviado para lugar nenhum. Clique em um login para trocar a senha dele."
+
+msgid "Connect a browser?"
+msgstr "Conectar um navegador?"
+
+msgid "\"{}\" wants to use your saved logins. Allow it only if you just clicked \"Connect\" in the Authenticator extension and it shows the same code:"
+msgstr "\"{}\" quer usar seus logins salvos. Permita só se você acabou de clicar em \"Conectar\" na extensão do Authenticator e ela mostra o mesmo código:"
+
+msgid "Deny"
+msgstr "Negar"
+
+msgid "Allow"
+msgstr "Permitir"
+
+msgid "Give a password to the browser?"
+msgstr "Entregar uma senha ao navegador?"
+
+msgid "About Authenticator"
+msgstr "Sobre o Authenticator"
+
+msgid "2FA codes and passwords, completely offline."
+msgstr "Códigos 2FA e senhas, totalmente offline."
+
+msgid "Data file (encrypted): {}"
+msgstr "Arquivo de dados (criptografado): {}"
+
+msgid "Keyboard"
+msgstr "Teclado"
+
+msgid "Ctrl+N add code · Ctrl+Shift+N add password · Ctrl+F search · Ctrl+1 / Ctrl+2 switch lists"
+msgstr "Ctrl+N adicionar código · Ctrl+Shift+N adicionar senha · Ctrl+F buscar · Ctrl+1 / Ctrl+2 trocar de lista"
+
+msgid "Enter or double-click: copy code / password · Ctrl+C copy · Ctrl+B copy username · Ctrl+T copy 2FA code of a login · Ctrl+U open website · Ctrl+E edit · Del delete"
+msgstr "Enter ou clique duplo: copiar código / senha · Ctrl+C copiar · Ctrl+B copiar usuário · Ctrl+T copiar o código 2FA de um login · Ctrl+U abrir site · Ctrl+E editar · Del excluir"
+
+msgid "Ctrl+V paste a QR code screenshot · Ctrl+G password generator · Ctrl+L lock · Ctrl+W hide to the notification area · Ctrl+Q quit"
+msgstr "Ctrl+V colar captura de um código QR · Ctrl+G gerador de senhas · Ctrl+L bloquear · Ctrl+W esconder na área de notificação · Ctrl+Q sair"
+
+msgid "File"
+msgstr "Arquivo"
+
+msgid "Export / back up…"
+msgstr "Exportar / fazer backup…"
+
+msgid "Import passwords from browser (CSV)…"
+msgstr "Importar senhas do navegador (CSV)…"
+
+msgid "Settings…"
+msgstr "Configurações…"
+
+msgid "Hide to notification area"
+msgstr "Esconder na área de notificação"
+
+msgid "Quit"
+msgstr "Sair"
+
+msgid "Entry"
+msgstr "Item"
+
+msgid "Add 2FA code…"
+msgstr "Adicionar código 2FA…"
+
+msgid "Add password…"
+msgstr "Adicionar senha…"
+
+msgid "View"
+msgstr "Exibir"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Tools"
+msgstr "Ferramentas"
+
+msgid "Password generator…"
+msgstr "Gerador de senhas…"
+
+msgid "Password check…"
+msgstr "Verificação de senhas…"
+
+msgid "Paste QR code screenshot"
+msgstr "Colar captura de código QR"
+
+msgid "Scan screen for a QR code"
+msgstr "Procurar um código QR na tela"
+
+msgid "Open QR code image…"
+msgstr "Abrir imagem de código QR…"
+
+msgid "Help"
+msgstr "Ajuda"
+
+msgid "the folder {} does not exist"
+msgstr "a pasta {} não existe"
+
+msgid "Invalid secret: characters after '=' padding"
+msgstr "Chave inválida: há caracteres depois do '=' final"
+
+msgid "Invalid character '{}' in secret (allowed: A-Z, 2-7)"
+msgstr "Caractere '{}' inválido na chave (permitidos: A-Z, 2-7)"
+
+msgid "Secret is empty"
+msgstr "A chave está vazia"
+
+msgid "Unexpected program file format"
+msgstr "Formato inesperado do arquivo do programa"
+
+msgid "Could not write the extension files"
+msgstr "Não foi possível gravar os arquivos da extensão"
+
+msgid "Could not install the browser helper"
+msgstr "Não foi possível instalar o auxiliar do navegador"
+
+msgid "Could not register the browser helper"
+msgstr "Não foi possível registrar o auxiliar do navegador"
+
+msgid "Could not write the host manifest"
+msgstr "Não foi possível gravar o manifesto do auxiliar"
+
+msgid "key derivation parameters"
+msgstr "parâmetros de derivação de chave"
+
+msgid "This is not an Authenticator file"
+msgstr "Este não é um arquivo do Authenticator"
+
+msgid "Unsupported file ({}). Update the app."
+msgstr "Arquivo não suportado ({}). Atualize o app."
+
+msgid "Wrong password"
+msgstr "Senha errada"
+
+msgid "The file is damaged: {}"
+msgstr "O arquivo está danificado: {}"
+
+msgid "version {}"
+msgstr "versão {}"
+
+msgid "invalid {}"
+msgstr "{} inválido"
+
+msgid "The file is empty"
+msgstr "O arquivo está vazio"
+
+msgid "This file does not look like a password export (no \"password\" and \"username\"/\"url\" columns)"
+msgstr "Este arquivo não parece uma exportação de senhas (sem as colunas \"password\" e \"username\"/\"url\")"
+
+msgid "Automatic backup failed: {}"
+msgstr "O backup automático falhou: {}"
+
+msgid "Writing the backup…"
+msgstr "Gravando o backup…"
+
+msgid "No backup written yet."
+msgstr "Nenhum backup gravado ainda."
+
+msgid "Last backup failed ({}): {}"
+msgstr "O último backup falhou ({}): {}"
+
+msgid "Last backup: {}"
+msgstr "Último backup: {}"
+
+msgid "Use a password with at least {} characters."
+msgstr "Use uma senha com pelo menos {} caracteres."
+
+msgid "The two passwords do not match."
+msgstr "As duas senhas não são iguais."
+
+msgid "Choose the folder for the backups first."
+msgstr "Escolha primeiro a pasta dos backups."
+
+msgid "This folder does not exist any more. Choose another one."
+msgstr "Esta pasta não existe mais. Escolha outra."
+
+msgid "Automatic backup is on."
+msgstr "O backup automático está ligado."
+
+msgid "Automatic backup is on. The first backup is written when you add something."
+msgstr "O backup automático está ligado. O primeiro backup é gravado quando você adicionar algo."
+
+msgid "Automatic backup is off. The files already written stay in the folder."
+msgstr "O backup automático está desligado. Os arquivos já gravados continuam na pasta."
+
+msgid "Folder for the automatic backups"
+msgstr "Pasta dos backups automáticos"
+
+msgid "Nothing to back up yet."
+msgstr "Nada para fazer backup ainda."
+
+msgid "A browser wants to connect to Authenticator. Unlock to see the request."
+msgstr "Um navegador quer se conectar ao Authenticator. Desbloqueie para ver o pedido."
+
+msgid "Your browser is asking for a login. Unlock to continue."
+msgstr "Seu navegador está pedindo um login. Desbloqueie para continuar."
+
+msgid "{} is connected."
+msgstr "{} está conectado."
+
+msgid "the user name"
+msgstr "o nome de usuário"
+
+msgid "the password"
+msgstr "a senha"
+
+msgid "the 2FA code"
+msgstr "o código 2FA"
+
+msgid "{} and {}"
+msgstr "{} e {}"
+
+msgid "{} asks for {} of {} to sign in on {}."
+msgstr "{} pede {} de {} para entrar em {}."
+
+msgid "Saved the password for \"{}\" from the browser."
+msgstr "A senha de \"{}\" foi salva pelo navegador."
+
+msgid "Connected {} · last used {}"
+msgstr "Conectado em {} · último uso em {}"
+
+msgid "On. Browsers with the extension can ask for your logins while Authenticator is unlocked."
+msgstr "Ligada. Navegadores com a extensão podem pedir seus logins enquanto o Authenticator está desbloqueado."
+
+msgid "Off. Browsers cannot reach Authenticator."
+msgstr "Desligada. Os navegadores não alcançam o Authenticator."
+
+msgid "Installing…"
+msgstr "Instalando…"
+
+msgid "The folder is not there yet. Turn the integration off and on again."
+msgstr "A pasta ainda não existe. Desligue e ligue a integração de novo."
+
+msgid "Folder path copied."
+msgstr "Caminho da pasta copiado."
+
+msgid "Could not copy: {}"
+msgstr "Não foi possível copiar: {}"
+
+msgid "Disconnected. That browser must be connected again to fill in logins."
+msgstr "Desconectado. Esse navegador precisa ser conectado de novo para preencher logins."
+
+msgid "used for more than one login"
+msgstr "usada em mais de um login"
+
+msgid "shorter than {} characters"
+msgstr "menos de {} caracteres"
+
+msgid "very common or easy to guess"
+msgstr "muito comum ou fácil de adivinhar"
+
+msgid "only one kind of character"
+msgstr "só um tipo de caractere"
+
+msgid "contains the user name or the name of the site"
+msgstr "contém o nome de usuário ou o nome do site"
+
+msgid "No passwords saved yet."
+msgstr "Nenhuma senha salva ainda."
+
+msgid "No weak or reused passwords found ({} checked)."
+msgstr "Nenhuma senha fraca ou repetida ({} no total)."
+
+msgid "{} of {} need attention."
+msgstr "Precisam de atenção: {} de {}."
+
+msgid "password"
+msgstr "senha"
+
+msgid "passwords"
+msgstr "senhas"
+
+msgid "Time-based (TOTP) · {} · {} digits · new code every {} s"
+msgstr "Por tempo (TOTP) · {} · {} dígitos · código novo a cada {} s"
+
+msgid "Counter-based (HOTP) · {} · {} digits · next counter {}"
+msgstr "Por contador (HOTP) · {} · {} dígitos · próximo contador {}"
+
+msgid "Nothing to add."
+msgstr "Nada para adicionar."
+
+msgid "This account is already in the list."
+msgstr "Esta conta já está na lista."
+
+msgid "All {} accounts are already in the list."
+msgstr "As {} contas já estão na lista."
+
+msgid "Skipped {}"
+msgstr "Ignorado: {}"
+
+msgid "That was QR code {} of {} from Google Authenticator. Now add code {}."
+msgstr "Esse foi o código QR {} de {} do Google Authenticator. Agora adicione o código {}."
+
+msgid "No QR code found."
+msgstr "Nenhum código QR encontrado."
+
+msgid "No QR code found. Make sure the whole QR code is visible and not cut off."
+msgstr "Nenhum código QR encontrado. Confira se o código QR aparece inteiro, sem cortes."
+
+msgid "Looking for a QR code…"
+msgstr "Procurando um código QR…"
+
+msgid "The clipboard has no picture of a QR code. Press Win+Shift+S, select the QR code, then press Ctrl+V here."
+msgstr "A área de transferência não tem imagem de um código QR. Aperte Win+Shift+S, selecione o código QR e depois aperte Ctrl+V aqui."
+
+msgid "Could not capture the screen."
+msgstr "Não foi possível capturar a tela."
+
+msgid "Scanning the screen…"
+msgstr "Lendo a tela…"
+
+msgid "Enter the service or account name."
+msgstr "Digite o nome do serviço ou da conta."
+
+msgid "The period must be a number of seconds."
+msgstr "O período precisa ser um número de segundos."
+
+msgid "The counter must be a number."
+msgstr "O contador precisa ser um número."
+
+msgid "Linked to the saved login {}."
+msgstr "Ligado ao login salvo {}."
+
+msgid "Linked to the saved logins {}."
+msgstr "Ligado aos logins salvos {}."
+
+msgid "2FA code deleted."
+msgstr "Código 2FA excluído."
+
+msgid "Added 1 account."
+msgstr "1 conta adicionada."
+
+msgid "Added {} accounts."
+msgstr "{} contas adicionadas."
+
+msgid "1 was already in the list."
+msgstr "1 já estava na lista."
+
+msgid "{} were already in the list."
+msgstr "{} já estavam na lista."
+
+msgid "This password no longer exists."
+msgstr "Esta senha não existe mais."
+
+msgid "Enter a title or a website."
+msgstr "Digite um título ou um site."
+
+msgid "Could not save."
+msgstr "Não foi possível salvar."
+
+msgid "This file is too large."
+msgstr "Este arquivo é grande demais."
+
+msgid "Could not read the file: {}"
+msgstr "Não foi possível ler o arquivo: {}"
+
+msgid "Now delete the CSV file: it has your passwords in plain text."
+msgstr "Agora apague o arquivo CSV: ele tem suas senhas em texto puro."
+
+msgid "Password saved."
+msgstr "Senha salva."
+
+msgid "Changes saved."
+msgstr "Alterações salvas."
+
+msgid "Password deleted."
+msgstr "Senha excluída."
+
+msgid "This password has no 2FA code. Choose one with Edit."
+msgstr "Esta senha não tem código 2FA. Escolha um em Editar."
+
+msgid "Could not open the browser."
+msgstr "Não foi possível abrir o navegador."
+
+msgid "This password has no website address."
+msgstr "Esta senha não tem endereço de site."
+
+msgid "1 row skipped."
+msgstr "1 linha ignorada."
+
+msgid "{} rows skipped."
+msgstr "{} linhas ignoradas."
+
+msgid "Could not save: {}"
+msgstr "Não foi possível salvar: {}"
+
+msgid "Could not save the settings: {}"
+msgstr "Não foi possível salvar as configurações: {}"
+
+msgid "Code copied."
+msgstr "Código copiado."
+
+msgid "Username copied."
+msgstr "Usuário copiado."
+
+msgid "Password copied."
+msgstr "Senha copiada."
+
+msgid "Setup key copied."
+msgstr "Chave de configuração copiada."
+
+msgid "There is no code to copy."
+msgstr "Não há código para copiar."
+
+msgid "There is no username to copy."
+msgstr "Não há usuário para copiar."
+
+msgid "There is no password to copy."
+msgstr "Não há senha para copiar."
+
+msgid "There is no setup key to copy."
+msgstr "Não há chave de configuração para copiar."
+
+msgid "The clipboard clears in {} s."
+msgstr "A área de transferência é limpa em {} s."
+
+msgid "Open QR code image"
+msgstr "Abrir imagem de código QR"
+
+msgid "Images"
+msgstr "Imagens"
+
+msgid "Open backup file"
+msgstr "Abrir arquivo de backup"
+
+msgid "Authenticator backup"
+msgstr "Backup do Authenticator"
+
+msgid "All files"
+msgstr "Todos os arquivos"
+
+msgid "Import passwords (CSV exported by a browser or password manager)"
+msgstr "Importar senhas (CSV exportado por um navegador ou gerenciador de senhas)"
+
+msgid "CSV file"
+msgstr "Arquivo CSV"
+
+msgid "Save backup file"
+msgstr "Salvar arquivo de backup"
+
+msgid "Wrong PIN. Too many attempts: wait {} s."
+msgstr "PIN errado. Tentativas demais: espere {} s."
+
+msgid "Wrong PIN."
+msgstr "PIN errado."
+
+msgid "The current PIN is wrong. Too many attempts: wait {} s."
+msgstr "O PIN atual está errado. Tentativas demais: espere {} s."
+
+msgid "The current PIN is wrong."
+msgstr "O PIN atual está errado."
+
+msgid "Auto-lock off"
+msgstr "Bloqueio automático desligado"
+
+msgid "Locks after 1 hour without use"
+msgstr "Bloqueia após 1 hora sem uso"
+
+msgid "Locks after {} min without use"
+msgstr "Bloqueia após {} min sem uso"
+
+msgid "Use at least {} characters."
+msgstr "Use pelo menos {} caracteres."
+
+msgid "The two entries do not match."
+msgstr "Os dois campos não são iguais."
+
+msgid "Creating secure storage…"
+msgstr "Criando o armazenamento seguro…"
+
+msgid "Too many wrong attempts. Try again in {} s."
+msgstr "Tentativas erradas demais. Tente de novo em {} s."
+
+msgid "Unlocking…"
+msgstr "Desbloqueando…"
+
+msgid "Could not delete the data: {}"
+msgstr "Não foi possível apagar os dados: {}"
+
+msgid "Settings saved."
+msgstr "Configurações salvas."
+
+msgid "Authenticator will start with Windows, locked, in the notification area."
+msgstr "O Authenticator vai iniciar com o Windows, bloqueado, na área de notificação."
+
+msgid "Authenticator will no longer start with Windows."
+msgstr "O Authenticator não vai mais iniciar com o Windows."
+
+msgid "Could not change this: {}"
+msgstr "Não foi possível mudar isto: {}"
+
+msgid "The new PIN entries do not match."
+msgstr "Os dois campos do novo PIN não são iguais."
+
+msgid "Changing PIN…"
+msgstr "Trocando o PIN…"
+
+msgid "PIN changed."
+msgstr "PIN trocado."
+
+msgid "Exporting shows your secret keys and passwords. Enter your PIN to continue."
+msgstr "Exportar mostra suas chaves secretas e senhas. Digite seu PIN para continuar."
+
+msgid "The QR code contains the secret key of this account. Enter your PIN to show it."
+msgstr "O código QR contém a chave secreta desta conta. Digite seu PIN para mostrá-lo."
+
+msgid "Enter your PIN to show the password of the automatic backup."
+msgstr "Digite seu PIN para mostrar a senha do backup automático."
+
+msgid "Checking…"
+msgstr "Verificando…"
+
+msgid "Google Authenticator only supports 30-second codes with 6 or 8 digits. Use \"Show QR code\" on each code, or an encrypted backup file."
+msgstr "O Google Authenticator só aceita códigos de 30 segundos com 6 ou 8 dígitos. Use \"Mostrar código QR\" em cada código, ou um arquivo de backup criptografado."
+
+msgid "{} in {}."
+msgstr "{} em {}."
+
+msgid "Transfer to another app"
+msgstr "Transferir para outro app"
+
+msgid "uses settings some apps (like Google Authenticator) may not support"
+msgstr "usa configurações que alguns apps (como o Google Authenticator) podem não aceitar"
+
+msgid "Could not create the QR code."
+msgstr "Não foi possível criar o código QR."
+
+msgid "Select something to export."
+msgstr "Selecione algo para exportar."
+
+msgid "Encrypting backup…"
+msgstr "Criptografando o backup…"
+
+msgid "Backup with {} saved to {}"
+msgstr "Backup com {} salvo em {}"
+
+msgid "Could not save the backup: {}"
+msgstr "Não foi possível salvar o backup: {}"
+
+msgid "This file is too large to be a backup."
+msgstr "Este arquivo é grande demais para ser um backup."
+
+msgid "Decrypting backup…"
+msgstr "Descriptografando o backup…"
+
+msgid "The backup is empty."
+msgstr "O backup está vazio."
+
+msgid "Wrong password for this backup."
+msgstr "Senha errada para este backup."
+
+msgid "account"
+msgstr "conta"
+
+msgid "accounts"
+msgstr "contas"
+
+msgid "1 account left out (settings Google Authenticator does not support): use a backup file or show its QR code."
+msgstr "1 conta ficou de fora (configurações que o Google Authenticator não aceita): use um arquivo de backup ou mostre o código QR dela."
+
+msgid "{} accounts left out (settings Google Authenticator does not support): use a backup file or show their QR codes one by one."
+msgstr "{} contas ficaram de fora (configurações que o Google Authenticator não aceita): use um arquivo de backup ou mostre os códigos QR delas um por um."
+
+msgid "1 entry could not be read."
+msgstr "1 item não pôde ser lido."
+
+msgid "{} entries could not be read."
+msgstr "{} itens não puderam ser lidos."
+
+msgid "Authenticator is still running"
+msgstr "O Authenticator continua aberto"
+
+msgid "Click the icon here to open it. To quit, right-click it and choose Quit."
+msgstr "Clique no ícone aqui para abrir. Para sair, clique com o botão direito nele e escolha Sair."
+
+msgid "This QR code is not an authenticator code"
+msgstr "Este código QR não é um código de autenticador"
+
+msgid "A login needs a title or a website"
+msgstr "Um login precisa de um título ou de um site"
+
+msgid "A field is too long"
+msgstr "Um campo é longo demais"
+
+msgid "Added {} and {}."
+msgstr "Adicionados: {} e {}."
+
+msgid "Nothing to import."
+msgstr "Nada para importar."
+
+msgid "Added 1 password."
+msgstr "1 senha adicionada."
+
+msgid "Added {} passwords."
+msgstr "{} senhas adicionadas."
+
+msgid "1 password updated."
+msgstr "1 senha atualizada."
+
+msgid "{} passwords updated."
+msgstr "{} senhas atualizadas."
+
+msgid "1 was already here."
+msgstr "1 já estava aqui."
+
+msgid "{} were already here."
+msgstr "{} já estavam aqui."
+
+msgid "Not a Google Authenticator export code"
+msgstr "Não é um código de exportação do Google Authenticator"
+
+msgid "The export code has no data"
+msgstr "O código de exportação não tem dados"
+
+msgid "The export code data is not valid base64"
+msgstr "Os dados do código de exportação não são base64 válido"
+
+msgid "Truncated data"
+msgstr "Dados incompletos"
+
+msgid "Invalid varint"
+msgstr "Número (varint) inválido"
+
+msgid "Unsupported protobuf field"
+msgstr "Campo protobuf não suportado"
+
+msgid "{}: unsupported algorithm (MD5)"
+msgstr "{}: algoritmo não suportado (MD5)"
+
+msgid "{}: unsupported digit count"
+msgstr "{}: quantidade de dígitos não suportada"
+
+msgid "Unsupported number of digits: {}"
+msgstr "Quantidade de dígitos não suportada: {}"
+
+msgid "Unsupported period: {}"
+msgstr "Período não suportado: {}"
+
+msgid "Name or issuer is too long"
+msgstr "O nome ou o serviço é longo demais"
+
+msgid "(no name)"
+msgstr "(sem nome)"
+
+msgid "Not an otpauth:// link"
+msgstr "Não é um link otpauth://"
+
+msgid "Malformed otpauth link"
+msgstr "Link otpauth malformado"
+
+msgid "Unsupported OTP type '{}'"
+msgstr "Tipo de OTP '{}' não suportado"
+
+msgid "Unsupported algorithm '{}'"
+msgstr "Algoritmo '{}' não suportado"
+
+msgid "Invalid digits value"
+msgstr "Valor de dígitos inválido"
+
+msgid "Invalid period value"
+msgstr "Valor de período inválido"
+
+msgid "Invalid counter value"
+msgstr "Valor de contador inválido"
+
+msgid "The link has no secret"
+msgstr "O link não tem chave secreta"
+
+msgid "HOTP link has no counter"
+msgstr "O link HOTP não tem contador"
+
+msgid "Windows refused to encrypt the data (DPAPI)"
+msgstr "O Windows se recusou a criptografar os dados (DPAPI)"
+
+msgid "This file belongs to another Windows user or computer"
+msgstr "Este arquivo pertence a outro usuário do Windows ou a outro computador"
+
+msgid "registry error {}"
+msgstr "erro {} do registro"
+
+msgid "Could not find the program file"
+msgstr "Não foi possível achar o arquivo do programa"
+
+msgid "Only available on Windows"
+msgstr "Disponível só no Windows"
+
+msgid "Could not open the image: {}"
+msgstr "Não foi possível abrir a imagem: {}"
+
+msgid "Authenticator (locked)"
+msgstr "Authenticator (bloqueado)"
+
+msgid "Authenticator (unlocked)"
+msgstr "Authenticator (desbloqueado)"
+
+msgid "Open Authenticator"
+msgstr "Abrir o Authenticator"
+
+msgid "Wrong PIN"
+msgstr "PIN errado"
+
+msgid "Could not access the data file: {}"
+msgstr "Não foi possível acessar o arquivo de dados: {}"
+
+msgid "The data file is damaged: {}"
+msgstr "O arquivo de dados está danificado: {}"
+
+msgid "unknown file header"
+msgstr "cabeçalho de arquivo desconhecido"

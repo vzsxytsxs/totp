@@ -9,6 +9,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use authenticator::i18n;
+pub use authenticator::i18n::{count, plural};
+pub use authenticator::tr;
 use authenticator::otp;
 use authenticator::platform;
 use authenticator::prefs::Prefs;
@@ -356,14 +358,10 @@ pub fn close_dialog(ui: &AppWindow) {
     }
 }
 
-pub fn plural(n: usize, word: &str) -> String {
-    if n == 1 { format!("1 {word}") } else { format!("{n} {word}s") }
-}
-
 pub fn save(ui: &AppWindow, s: &State) -> bool {
     match s.vault.as_ref().map(|v| v.save()) {
         Some(Err(e)) => {
-            report(ui, true, format!("Could not save: {e}"));
+            report(ui, true, tr!("Could not save: {}", e));
             false
         }
         Some(Ok(())) => {
@@ -376,7 +374,7 @@ pub fn save(ui: &AppWindow, s: &State) -> bool {
 
 pub fn save_prefs(ui: &AppWindow, s: &State) {
     if let Err(e) = s.prefs.save() {
-        report(ui, true, format!("Could not save the settings: {e}"));
+        report(ui, true, tr!("Could not save the settings: {}", e));
     }
 }
 
@@ -443,10 +441,39 @@ pub fn clear_clipboard_if_ours(s: &mut State) {
     }
 }
 
+/// What `copy_secret` puts on the clipboard.
+#[derive(Clone, Copy)]
+pub enum Copied {
+    Code,
+    Username,
+    Password,
+    SetupKey,
+}
+
+impl Copied {
+    fn done(self) -> String {
+        match self {
+            Copied::Code => tr!("Code copied."),
+            Copied::Username => tr!("Username copied."),
+            Copied::Password => tr!("Password copied."),
+            Copied::SetupKey => tr!("Setup key copied."),
+        }
+    }
+
+    fn missing(self) -> String {
+        match self {
+            Copied::Code => tr!("There is no code to copy."),
+            Copied::Username => tr!("There is no username to copy."),
+            Copied::Password => tr!("There is no password to copy."),
+            Copied::SetupKey => tr!("There is no setup key to copy."),
+        }
+    }
+}
+
 /// Copies a code, password or username; the clipboard is cleared later.
-pub fn copy_secret(ui: &AppWindow, s: &mut State, text: Zeroizing<String>, what: &str) {
+pub fn copy_secret(ui: &AppWindow, s: &mut State, text: Zeroizing<String>, what: Copied) {
     if text.is_empty() {
-        toast(ui, true, format!("There is no {} to copy.", what.to_lowercase()));
+        toast(ui, true, what.missing());
         return;
     }
     let seconds = s.vault.as_ref().map(|v| v.settings.clipboard_clear_seconds).unwrap_or(30);
@@ -457,12 +484,12 @@ pub fn copy_secret(ui: &AppWindow, s: &mut State, text: Zeroizing<String>, what:
                 s.clipboard_timer.start(TimerMode::SingleShot, Duration::from_secs(seconds as u64), || {
                     try_with_state(clear_clipboard_if_ours)
                 });
-                toast(ui, false, format!("{what} copied. The clipboard clears in {seconds} s."));
+                toast(ui, false, format!("{} {}", what.done(), tr!("The clipboard clears in {} s.", seconds)));
             } else {
-                toast(ui, false, format!("{what} copied."));
+                toast(ui, false, what.done());
             }
         }
-        Err(e) => toast(ui, true, format!("Could not copy: {e}")),
+        Err(e) => toast(ui, true, tr!("Could not copy: {}", e)),
     }
 }
 
@@ -471,6 +498,7 @@ pub fn copy_secret(ui: &AppWindow, s: &mut State, text: Zeroizing<String>, what:
 #[cfg(windows)]
 pub mod dialogs {
     use super::AppWindow;
+    use authenticator::tr;
     use slint::ComponentHandle;
     use std::path::PathBuf;
 
@@ -478,22 +506,22 @@ pub mod dialogs {
         rfd::FileDialog::new().set_parent(&ui.window().window_handle()).set_title(title)
     }
     pub fn open_image(ui: &AppWindow) -> Option<PathBuf> {
-        base(ui, "Open QR code image").add_filter("Images", &["png", "jpg", "jpeg", "bmp", "gif", "webp"]).pick_file()
+        base(ui, &tr!("Open QR code image")).add_filter(tr!("Images"), &["png", "jpg", "jpeg", "bmp", "gif", "webp"]).pick_file()
     }
     pub fn open_backup(ui: &AppWindow) -> Option<PathBuf> {
-        base(ui, "Open backup file")
-            .add_filter("Authenticator backup", &["json"])
-            .add_filter("All files", &["*"])
+        base(ui, &tr!("Open backup file"))
+            .add_filter(tr!("Authenticator backup"), &["json"])
+            .add_filter(tr!("All files"), &["*"])
             .pick_file()
     }
     pub fn open_csv(ui: &AppWindow) -> Option<PathBuf> {
-        base(ui, "Import passwords (CSV exported by a browser or password manager)")
-            .add_filter("CSV file", &["csv"])
-            .add_filter("All files", &["*"])
+        base(ui, &tr!("Import passwords (CSV exported by a browser or password manager)"))
+            .add_filter(tr!("CSV file"), &["csv"])
+            .add_filter(tr!("All files"), &["*"])
             .pick_file()
     }
     pub fn save_backup(ui: &AppWindow, name: &str) -> Option<PathBuf> {
-        base(ui, "Save backup file").set_file_name(name).add_filter("Authenticator backup", &["json"]).save_file()
+        base(ui, &tr!("Save backup file")).set_file_name(name).add_filter(tr!("Authenticator backup"), &["json"]).save_file()
     }
     pub fn pick_folder(ui: &AppWindow, title: &str) -> Option<PathBuf> {
         base(ui, title).pick_folder()

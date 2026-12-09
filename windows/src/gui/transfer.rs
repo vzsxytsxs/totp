@@ -49,9 +49,9 @@ pub fn require_pin(ui: &AppWindow, action: Pending) {
     }
     app(ui).set_pin_reason(
         match action {
-            Pending::Export => "Exporting shows your secret keys and passwords. Enter your PIN to continue.",
-            Pending::CodeQr(_) => "The QR code contains the secret key of this account. Enter your PIN to show it.",
-            Pending::BackupPassword => "Enter your PIN to show the password of the automatic backup.",
+            Pending::Export => tr!("Exporting shows your secret keys and passwords. Enter your PIN to continue."),
+            Pending::CodeQr(_) => tr!("The QR code contains the secret key of this account. Enter your PIN to show it."),
+            Pending::BackupPassword => tr!("Enter your PIN to show the password of the automatic backup."),
         }
         .into(),
     );
@@ -71,12 +71,12 @@ fn pin_entered(ui: &AppWindow, pin: Zeroizing<String>) {
         return;
     }
     if let Some(wait) = with_state(|s| pin_wait(s)) {
-        return report(ui, true, format!("Too many wrong attempts. Try again in {wait} s."));
+        return report(ui, true, tr!("Too many wrong attempts. Try again in {} s.", wait));
     }
     let Some(check) = with_state(|s| s.vault.as_ref().map(|v| v.pin_check())) else {
         return;
     };
-    set_busy(ui, "Checking…");
+    set_busy(ui, &tr!("Checking…"));
     let weak = ui.as_weak();
     std::thread::spawn(move || {
         let ok = check.verify(&pin);
@@ -180,16 +180,22 @@ fn export_qr(ui: &AppWindow) {
         let exportable: Vec<&Account> = accounts.iter().filter(|a| migration::exportable(a)).collect();
         let left_out = accounts.len() - exportable.len();
         if exportable.is_empty() {
-            return Err("Google Authenticator only supports 30-second codes with 6 or 8 digits. Use \"Show QR code\" on each code, or an encrypted backup file.".to_string());
+            return Err(tr!("Google Authenticator only supports 30-second codes with 6 or 8 digits. Use \"Show QR code\" on each code, or an encrypted backup file."));
         }
         let batch_id = i32::from_le_bytes(crypto::random::<4>()) & 0x7fff_ffff;
         let uris = migration::encode_uris(&exportable, batch_id);
         let images: Vec<slint::Image> = uris.iter().filter_map(|u| qr_image(u)).collect();
-        let mut note = format!("{} in {}.", plural(exportable.len(), "account"), plural(uris.len(), "QR code"));
+        let mut note = tr!(
+            "{} in {}.",
+            plural(exportable.len(), "account", "accounts"),
+            plural(uris.len(), "QR code", "QR codes")
+        );
         if left_out > 0 {
-            note.push_str(&format!(
-                " {} left out (settings Google Authenticator does not support): use a backup file or show their QR codes one by one.",
-                plural(left_out, "account")
+            note.push(' ');
+            note.push_str(&count(
+                left_out,
+                "1 account left out (settings Google Authenticator does not support): use a backup file or show its QR code.",
+                "{} accounts left out (settings Google Authenticator does not support): use a backup file or show their QR codes one by one.",
             ));
         }
         s.qr_return = Dialog::Export;
@@ -197,7 +203,7 @@ fn export_qr(ui: &AppWindow) {
     });
     match found {
         Ok((images, note)) => {
-            a.set_qr_title("Transfer to another app".into());
+            a.set_qr_title(tr!("Transfer to another app").into());
             a.set_qr_note(note.into());
             a.set_qr_account_id(-1);
             a.set_qr_images(ModelRc::new(VecModel::from(images)));
@@ -219,7 +225,8 @@ fn show_code_qr(ui: &AppWindow, id: i32) {
         let (title, name) = titles(&account);
         let mut note = if name.is_empty() { title.clone() } else { format!("{title} · {name}") };
         if !migration::exportable(&account) || account.kind == OtpKind::Hotp {
-            note.push_str(" · uses settings some apps (like Google Authenticator) may not support");
+            note.push_str(" · ");
+            note.push_str(&tr!("uses settings some apps (like Google Authenticator) may not support"));
         }
         s.qr_return = Dialog::None;
         Some((title, note, image))
@@ -233,20 +240,20 @@ fn show_code_qr(ui: &AppWindow, id: i32) {
             a.set_qr_index(0);
             open_dialog(ui, Dialog::Qr);
         }
-        None => report(ui, true, "Could not create the QR code."),
+        None => report(ui, true, tr!("Could not create the QR code.")),
     }
 }
 
 fn export_backup(ui: &AppWindow, password: Zeroizing<String>, confirm: &str) {
     if password.chars().count() < backup::MIN_PASSWORD_LEN {
-        return report(ui, true, format!("Use a password with at least {} characters.", backup::MIN_PASSWORD_LEN));
+        return report(ui, true, tr!("Use a password with at least {} characters.", backup::MIN_PASSWORD_LEN));
     }
     if *password != confirm {
-        return report(ui, true, "The two passwords do not match.");
+        return report(ui, true, tr!("The two passwords do not match."));
     }
     let (accounts, logins) = with_state(|s| selection(s));
     if accounts.is_empty() && logins.is_empty() {
-        return report(ui, true, "Select something to export.");
+        return report(ui, true, tr!("Select something to export."));
     }
     let Some(path) = dialogs::save_backup(
         ui,
@@ -254,21 +261,21 @@ fn export_backup(ui: &AppWindow, password: Zeroizing<String>, confirm: &str) {
     ) else {
         return;
     };
-    set_busy(ui, "Encrypting backup…");
+    set_busy(ui, &tr!("Encrypting backup…"));
     let weak = ui.as_weak();
     std::thread::spawn(move || {
         let result = backup::create(&accounts, &logins, &password)
             .and_then(|contents| std::fs::write(&path, contents).map_err(|e| e.to_string()));
         let what = match (accounts.len(), logins.len()) {
-            (a, 0) => plural(a, "2FA code"),
-            (0, l) => plural(l, "password"),
-            (a, l) => format!("{} and {}", plural(a, "2FA code"), plural(l, "password")),
+            (a, 0) => plural(a, "2FA code", "2FA codes"),
+            (0, l) => plural(l, "password", "passwords"),
+            (a, l) => tr!("{} and {}", plural(a, "2FA code", "2FA codes"), plural(l, "password", "passwords")),
         };
         let _ = weak.upgrade_in_event_loop(move |ui| {
             app(&ui).set_busy(false);
             match result {
-                Ok(()) => report(&ui, false, format!("Backup with {what} saved to {}", path.display())),
-                Err(e) => report(&ui, true, format!("Could not save the backup: {e}")),
+                Ok(()) => report(&ui, false, tr!("Backup with {} saved to {}", what, path.display())),
+                Err(e) => report(&ui, true, tr!("Could not save the backup: {}", e)),
             }
         });
     });
@@ -282,12 +289,12 @@ fn restore_backup(ui: &AppWindow) {
     };
     let too_big = std::fs::metadata(&path).map(|m| m.len() > MAX_BACKUP_FILE).unwrap_or(false);
     match std::fs::read(&path) {
-        _ if too_big => report(ui, true, "This file is too large to be a backup."),
+        _ if too_big => report(ui, true, tr!("This file is too large to be a backup.")),
         Ok(bytes) => {
             with_state(|s| s.pending_backup = Some(bytes));
             open_dialog(ui, Dialog::Restore);
         }
-        Err(e) => report(ui, true, format!("Could not read the file: {e}")),
+        Err(e) => report(ui, true, tr!("Could not read the file: {}", e)),
     }
 }
 
@@ -295,7 +302,7 @@ fn restore_password(ui: &AppWindow, password: Zeroizing<String>) {
     let Some(bytes) = with_state(|s| s.pending_backup.clone()) else {
         return;
     };
-    set_busy(ui, "Decrypting backup…");
+    set_busy(ui, &tr!("Decrypting backup…"));
     let weak = ui.as_weak();
     std::thread::spawn(move || {
         let result = backup::open(&bytes, &password);
@@ -306,7 +313,7 @@ fn restore_password(ui: &AppWindow, password: Zeroizing<String>) {
                     with_state(|s| s.pending_backup = None);
                     let invalid = contents.invalid;
                     if contents.accounts.is_empty() && contents.logins.is_empty() && invalid == 0 {
-                        return report(&ui, true, "The backup is empty.");
+                        return report(&ui, true, tr!("The backup is empty."));
                     }
                     let text = with_state(|s| {
                         let vault = s.vault.as_mut()?;
@@ -329,7 +336,8 @@ fn restore_password(ui: &AppWindow, password: Zeroizing<String>) {
                         refresh_all(&ui, s);
                         let mut text = result.summary();
                         if invalid > 0 {
-                            text.push_str(&format!(" {} could not be read.", plural(invalid, "entry")));
+                            text.push(' ');
+                            text.push_str(&count(invalid, "1 entry could not be read.", "{} entries could not be read."));
                         }
                         Some(text)
                     });
@@ -338,7 +346,7 @@ fn restore_password(ui: &AppWindow, password: Zeroizing<String>) {
                         toast(&ui, invalid > 0, text);
                     }
                 }
-                Err(crypto::EnvelopeError::WrongPassword) => report(&ui, true, "Wrong password for this backup."),
+                Err(crypto::EnvelopeError::WrongPassword) => report(&ui, true, tr!("Wrong password for this backup.")),
                 Err(e) => report(&ui, true, e.to_string()),
             }
         });
@@ -386,7 +394,7 @@ pub fn wire(ui: &AppWindow) {
             return;
         };
         let key = Zeroizing::new(vault.entries[index].secret.to_base32());
-        copy_secret(&ui, s, key, "Setup key");
+        copy_secret(&ui, s, key, Copied::SetupKey);
     }));
 
     callback!(ui, on_restore_backup, |ui| restore_backup(&ui));

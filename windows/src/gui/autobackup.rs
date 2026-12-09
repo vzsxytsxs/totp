@@ -227,7 +227,7 @@ fn enable(ui: &AppWindow, password: Zeroizing<String>, confirm: &str) {
         Ok(start(ui, s, true))
     });
     match result {
-        Ok(true) => report(ui, false, tr!("Automatic backup is on. The first backup is being written.")),
+        Ok(true) => report(ui, false, tr!("Automatic backup is on.")),
         Ok(false) => {
             with_state(|s| show_status(ui, s));
             report(ui, false, tr!("Automatic backup is on. The first backup is written when you add something."));

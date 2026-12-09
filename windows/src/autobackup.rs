@@ -2,6 +2,7 @@
 //! chose, every time something changes. One file per day; the newest few are
 //! kept. File names and rotation are the same as in the Android app.
 
+use crate::tr;
 use std::path::{Path, PathBuf};
 
 /// How many daily files are kept.
@@ -35,7 +36,7 @@ pub fn expired<'a>(names: impl IntoIterator<Item = &'a str>, keep: usize) -> Vec
 /// same day) and deletes the oldest backups. Returns the path written.
 pub fn write(folder: &Path, contents: &str, date: &str) -> Result<PathBuf, String> {
     if !folder.is_dir() {
-        return Err(format!("the folder {} does not exist", folder.display()));
+        return Err(tr!("the folder {} does not exist", folder.display()));
     }
     let name = file_name(date);
     let path = folder.join(&name);

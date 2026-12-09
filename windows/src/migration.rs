@@ -15,6 +15,7 @@
 //! }
 //! ```
 
+use crate::tr;
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
 
@@ -36,19 +37,19 @@ pub fn is_migration_uri(text: &str) -> bool {
 }
 
 pub fn decode_uri(uri: &str) -> Result<MigrationBatch, String> {
-    let rest = strip_prefix_ci(uri.trim(), "otpauth-migration://").ok_or("Not a Google Authenticator export code")?;
+    let rest = strip_prefix_ci(uri.trim(), "otpauth-migration://").ok_or_else(|| tr!("Not a Google Authenticator export code"))?;
     let query = rest.split_once('?').map(|(_, q)| q).unwrap_or("");
     // Only `+` must survive here: it is part of the base64 alphabet.
     let data = query
         .split('&')
         .find_map(|p| p.split_once('=').filter(|(k, _)| k.eq_ignore_ascii_case("data")).map(|(_, v)| v))
         .map(|v| percent_decode(v, false))
-        .ok_or("The export code has no data")?;
+        .ok_or_else(|| tr!("The export code has no data"))?;
     let data = data.trim().replace(' ', "+");
     let bytes = [&STANDARD, &STANDARD_NO_PAD, &URL_SAFE, &URL_SAFE_NO_PAD]
         .iter()
         .find_map(|engine| engine.decode(&data).ok())
-        .ok_or("The export code data is not valid base64")?;
+        .ok_or_else(|| tr!("The export code data is not valid base64"))?;
     decode_payload(&bytes)
 }
 
@@ -69,18 +70,18 @@ impl<'a> Reader<'a> {
     fn varint(&mut self) -> Result<u64, String> {
         let mut result = 0u64;
         for shift in (0..64).step_by(7) {
-            let byte = *self.buf.get(self.pos).ok_or("Truncated data")?;
+            let byte = *self.buf.get(self.pos).ok_or_else(|| tr!("Truncated data"))?;
             self.pos += 1;
             result |= ((byte & 0x7f) as u64) << shift;
             if byte & 0x80 == 0 {
                 return Ok(result);
             }
         }
-        Err("Invalid varint".into())
+        Err(tr!("Invalid varint"))
     }
     fn bytes(&mut self) -> Result<&'a [u8], String> {
         let len = self.varint()? as usize;
-        let end = self.pos.checked_add(len).filter(|&e| e <= self.buf.len()).ok_or("Truncated data")?;
+        let end = self.pos.checked_add(len).filter(|&e| e <= self.buf.len()).ok_or_else(|| tr!("Truncated data"))?;
         let slice = &self.buf[self.pos..end];
         self.pos = end;
         Ok(slice)
@@ -95,10 +96,10 @@ impl<'a> Reader<'a> {
                 self.bytes()?;
             }
             5 => self.pos += 4,
-            _ => return Err("Unsupported protobuf field".into()),
+            _ => return Err(tr!("Unsupported protobuf field")),
         }
         if self.pos > self.buf.len() {
-            return Err("Truncated data".into());
+            return Err(tr!("Truncated data"));
         }
         Ok(())
     }
@@ -157,12 +158,12 @@ fn decode_otp_parameters(buf: &[u8]) -> Result<Result<Account, String>, String> 
         0 | 1 => Algorithm::Sha1,
         2 => Algorithm::Sha256,
         3 => Algorithm::Sha512,
-        _ => return Ok(Err(format!("{label}: unsupported algorithm (MD5)"))),
+        _ => return Ok(Err(tr!("{}: unsupported algorithm (MD5)", label))),
     };
     let digits = match digits {
         0 | 1 => 6,
         2 => 8,
-        _ => return Ok(Err(format!("{label}: unsupported digit count"))),
+        _ => return Ok(Err(tr!("{}: unsupported digit count", label))),
     };
     let kind = match kind {
         1 => OtpKind::Hotp,

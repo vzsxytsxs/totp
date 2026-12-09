@@ -1,6 +1,8 @@
 //! Joining imported accounts and logins into the existing ones without
 //! creating duplicates (backup restore, CSV import).
 
+use crate::i18n::{count, plural};
+use crate::tr;
 use std::collections::{HashMap, HashSet};
 
 use crate::crypto::new_id;
@@ -17,33 +19,28 @@ pub struct MergeReport {
 }
 
 impl MergeReport {
-    /// "2 accounts and 5 passwords added, 1 password updated, 3 already here".
+    /// "Added 2 accounts and 5 passwords. 1 password updated. 3 already here."
     pub fn summary(&self) -> String {
-        let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
-        let mut added = Vec::new();
-        if self.accounts_added > 0 {
-            added.push(plural(self.accounts_added, "account", "accounts"));
-        }
-        if self.logins_added > 0 {
-            added.push(plural(self.logins_added, "password", "passwords"));
-        }
+        let accounts = plural(self.accounts_added, "account", "accounts");
+        let logins = plural(self.logins_added, "password", "passwords");
         let mut parts = Vec::new();
-        if !added.is_empty() {
-            parts.push(format!("{} added", added.join(" and ")));
+        match (self.accounts_added, self.logins_added) {
+            (0, 0) => {}
+            (n, 0) => parts.push(count(n, "Added 1 account.", "Added {} accounts.")),
+            (0, n) => parts.push(count(n, "Added 1 password.", "Added {} passwords.")),
+            _ => parts.push(tr!("Added {} and {}.", accounts, logins)),
         }
         if self.logins_updated > 0 {
-            parts.push(format!("{} updated", plural(self.logins_updated, "password", "passwords")));
+            parts.push(count(self.logins_updated, "1 password updated.", "{} passwords updated."));
         }
         let skipped = self.accounts_skipped + self.logins_skipped;
         if skipped > 0 {
-            parts.push(format!("{skipped} already here"));
+            parts.push(count(skipped, "1 was already here.", "{} were already here."));
         }
         if parts.is_empty() {
-            return "Nothing to import".into();
+            return tr!("Nothing to import.");
         }
-        let mut text = parts.join(", ");
-        text[..1].make_ascii_uppercase();
-        text + "."
+        parts.join(" ")
     }
 }
 
@@ -219,7 +216,7 @@ mod tests {
         assert_eq!(logins[0].otp, "a1", "link follows the existing account");
         assert_eq!(logins[1].otp, "phone-a2");
         assert_eq!(logins[2].otp, "", "dangling link removed");
-        assert_eq!(report.summary(), "1 account and 2 passwords added, 1 password updated, 2 already here.");
+        assert_eq!(report.summary(), "Added 1 account and 2 passwords. 1 password updated. 2 were already here.");
 
         // Importing an older copy changes nothing.
         let older = vec![login("l1", "github.com", "me", "older", 150, "")];
