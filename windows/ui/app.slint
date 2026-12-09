@@ -2,7 +2,7 @@ import { AboutSlint, Button, LineEdit, TextEdit, ComboBox, CheckBox, Switch, Scr
 
 export enum Page { setup, lock, main }
 export enum Section { codes, passwords }
-export enum Dialog { none, add-code, edit-code, edit-login, export, qr, restore, settings, generator, browser, pair, confirm-access, pin, about }
+export enum Dialog { none, add-code, edit-code, edit-login, export, qr, restore, settings, generator, browser, pair, confirm-access, pin, about, backup, check }
 
 export struct CodeRow {
     id: int,
@@ -38,6 +38,14 @@ export struct PickRow {
     title: string,
     subtitle: string,
     checked: bool,
+}
+
+// A login whose password is weak or used more than once.
+export struct CheckRow {
+    id: int,
+    title: string,
+    username: string,
+    issues: string,
 }
 
 export struct BrowserRow {
@@ -165,6 +173,18 @@ export global App {
     in-out property <bool> start-with-windows;
     in-out property <bool> confirm-browser-access;
     in property <bool> tray-supported;
+    in-out property <int> language-index;
+
+    // Automatic backup
+    in property <bool> backup-on;
+    in property <string> backup-folder;
+    in property <string> backup-status;
+    in property <bool> backup-status-error;
+    in property <string> backup-password-shown;
+
+    // Password check
+    in property <[CheckRow]> check-rows;
+    in property <string> check-summary;
 
     // Browser integration
     in-out property <bool> browser-enabled;
@@ -229,6 +249,17 @@ export global App {
     callback settings-changed();
     callback start-with-windows-changed(bool);
     callback change-pin(string, string, string);
+    callback language-changed(int);
+
+    callback open-backup();
+    callback backup-choose-folder();
+    callback backup-enable(string, string);
+    callback backup-now();
+    callback backup-disable();
+    callback backup-reveal();
+
+    callback open-check();
+    callback check-open(int);
 
     callback open-browser();
     callback browser-toggled(bool);
@@ -439,31 +470,31 @@ component SetupPage inherits Rectangle {
                 spacing: 12px;
                 HorizontalLayout { alignment: center; BrandMark { } }
                 Text {
-                    text: "Welcome to Authenticator";
+                    text: @tr("Welcome to Authenticator");
                     font-size: 22px;
                     font-weight: 600;
                     horizontal-alignment: center;
                     color: Palette.foreground;
                 }
                 Hint {
-                    text: "Create a PIN or password to protect your 2FA codes and passwords. If you forget it, what is stored on this PC cannot be recovered, so keep a backup.";
+                    text: @tr("Create a PIN or password to protect your 2FA codes and passwords. If you forget it, what is stored on this PC cannot be recovered, so keep a backup.");
                     horizontal-alignment: center;
                 }
                 Rectangle { height: 6px; }
                 pin := LineEdit {
                     input-type: password;
-                    placeholder-text: "New PIN or password (at least 4 characters)";
+                    placeholder-text: @tr("New PIN or password (at least 4 characters)");
                     accepted => { confirm.focus(); }
                     init => { self.focus(); }
                 }
                 confirm := LineEdit {
                     input-type: password;
-                    placeholder-text: "Repeat PIN or password";
+                    placeholder-text: @tr("Repeat PIN or password");
                     accepted => { App.create-pin(pin.text, confirm.text); }
                 }
                 if App.lock-error != "": ErrorText { text: App.lock-error; horizontal-alignment: center; }
                 Button {
-                    text: "Create";
+                    text: @tr("Create");
                     primary: true;
                     clicked => { App.create-pin(pin.text, confirm.text); }
                 }
@@ -488,7 +519,7 @@ component LockPage inherits Rectangle {
                 spacing: 12px;
                 HorizontalLayout { alignment: center; BrandMark { } }
                 Text {
-                    text: "Authenticator is locked";
+                    text: @tr("Authenticator is locked");
                     font-size: 22px;
                     font-weight: 600;
                     horizontal-alignment: center;
@@ -508,22 +539,22 @@ component LockPage inherits Rectangle {
                         horizontal-alignment: center;
                     }
                 }
-                Hint { text: "Enter your PIN or password."; horizontal-alignment: center; }
+                Hint { text: @tr("Enter your PIN or password."); horizontal-alignment: center; }
                 pin := LineEdit {
                     input-type: password;
-                    placeholder-text: "PIN or password";
+                    placeholder-text: @tr("PIN or password");
                     accepted => { root.submit(); }
                 }
                 if App.lock-error != "": ErrorText { text: App.lock-error; horizontal-alignment: center; }
                 Button {
-                    text: "Unlock";
+                    text: @tr("Unlock");
                     primary: true;
                     clicked => { root.submit(); }
                 }
                 HorizontalLayout {
                     alignment: center;
                     LinkText {
-                        text: root.show-reset ? "Cancel" : "Forgot your PIN?";
+                        text: root.show-reset ? @tr("Cancel") : @tr("Forgot your PIN?");
                         clicked => { root.show-reset = !root.show-reset; }
                     }
                 }
@@ -536,11 +567,11 @@ component LockPage inherits Rectangle {
                         padding: 12px;
                         spacing: 8px;
                         ErrorText {
-                            text: "Without the PIN nothing can be decrypted. Resetting deletes every 2FA code and password stored on this PC. You can restore them afterwards from a backup file.";
+                            text: @tr("Without the PIN nothing can be decrypted. Resetting deletes every 2FA code and password stored on this PC. You can restore them afterwards from a backup file.");
                         }
-                        confirm := LineEdit { placeholder-text: "Type DELETE to confirm"; }
+                        confirm := LineEdit { placeholder-text: @tr("Type DELETE to confirm"); }
                         Button {
-                            text: "Delete everything and start over";
+                            text: @tr("Delete everything and start over");
                             enabled: confirm.text == "DELETE";
                             clicked => { App.reset-all(confirm.text); }
                         }
@@ -567,14 +598,14 @@ component Toolbar inherits Rectangle {
         spacing: 2px;
         ToolButton {
             icon: Icons.add;
-            text: root.codes ? "Add code" : "Add password";
+            text: root.codes ? @tr("Add code") : @tr("Add password");
             clicked => {
                 if (root.codes) { App.dialog-error = ""; App.dialog-info = ""; App.dialog = Dialog.add-code; } else { App.new-login(); }
             }
         }
         ToolButton {
             icon: Icons.edit;
-            text: "Edit";
+            text: @tr("Edit");
             enabled: root.has-selection;
             clicked => {
                 if (root.codes) { App.edit-code(App.codes[App.code-index].id); } else { App.edit-login(App.logins[App.login-index].id); }
@@ -582,7 +613,7 @@ component Toolbar inherits Rectangle {
         }
         ToolButton {
             icon: Icons.delete;
-            text: "Delete";
+            text: @tr("Delete");
             enabled: root.has-selection;
             clicked => {
                 if (root.codes) { App.ask-delete-code(App.codes[App.code-index].id); } else { App.ask-delete-login(App.logins[App.login-index].id); }
@@ -591,7 +622,7 @@ component Toolbar inherits Rectangle {
         VSeparator { }
         ToolButton {
             icon: Icons.copy;
-            text: root.codes ? "Copy code" : "Copy password";
+            text: root.codes ? @tr("Copy code") : @tr("Copy password");
             enabled: root.has-selection;
             clicked => {
                 if (root.codes) { App.copy-code(App.codes[App.code-index].id); } else { App.copy-password(App.logins[App.login-index].id); }
@@ -599,31 +630,31 @@ component Toolbar inherits Rectangle {
         }
         if !root.codes: ToolButton {
             icon: Icons.person;
-            text: "Copy user";
+            text: @tr("Copy user");
             enabled: root.has-selection;
             clicked => { App.copy-username(App.logins[App.login-index].id); }
         }
         if !root.codes: ToolButton {
             icon: Icons.timer;
-            text: "Copy 2FA";
+            text: @tr("Copy 2FA");
             enabled: root.has-selection && App.logins[App.login-index].otp-code != "";
             clicked => { App.copy-login-code(App.logins[App.login-index].id); }
         }
         if root.codes: ToolButton {
             icon: Icons.qr;
-            text: "Show QR";
+            text: @tr("Show QR");
             enabled: root.has-selection;
             clicked => { App.show-code-qr(App.codes[App.code-index].id); }
         }
         VSeparator { }
         ToolButton {
             icon: Icons.export;
-            text: "Export";
+            text: @tr("Export");
             clicked => { App.open-export(); }
         }
         ToolButton {
             icon: Icons.lock;
-            text: "Lock";
+            text: @tr("Lock");
             clicked => { App.lock(); }
         }
         Rectangle { horizontal-stretch: 1; }
@@ -631,7 +662,7 @@ component Toolbar inherits Rectangle {
             alignment: center;
             search := LineEdit {
                 width: 240px;
-                placeholder-text: "Search (Ctrl+F)";
+                placeholder-text: @tr("Search (Ctrl+F)");
                 text <=> App.search;
                 edited(text) => { App.search-changed(text); }
                 accepted => { root.search-accepted(); }
@@ -697,14 +728,14 @@ component Sidebar inherits Rectangle {
         spacing: 2px;
         SidebarItem {
             icon: Icons.timer;
-            text: "2FA codes";
+            text: @tr("2FA codes");
             count: App.code-total;
             selected: App.section == Section.codes;
             clicked => { App.section = Section.codes; App.section-changed(); }
         }
         SidebarItem {
             icon: Icons.key;
-            text: "Passwords";
+            text: @tr("Passwords");
             count: App.login-total;
             selected: App.section == Section.passwords;
             clicked => { App.section = Section.passwords; App.section-changed(); }
@@ -718,7 +749,7 @@ component Sidebar inherits Rectangle {
                 Icon { icon: Icons.extension; size: 14px; fill: Theme.dim; }
             }
             LinkText {
-                text: App.browser-enabled ? "Browser: on" : "Browser: off";
+                text: App.browser-enabled ? @tr("Browser: on") : @tr("Browser: off");
                 vertical-alignment: center;
                 clicked => { App.open-browser(); }
             }
@@ -751,12 +782,12 @@ component CodeItem inherits Rectangle {
     }
     ContextMenuArea {
         Menu {
-            MenuItem { title: "Copy code"; activated => { App.copy-code(root.entry.id); } }
-            if root.entry.hotp: MenuItem { title: "Next code"; activated => { App.next-hotp(root.entry.id); } }
-            MenuItem { title: "Show QR code…"; activated => { App.show-code-qr(root.entry.id); } }
+            MenuItem { title: @tr("Copy code"); activated => { App.copy-code(root.entry.id); } }
+            if root.entry.hotp: MenuItem { title: @tr("Next code"); activated => { App.next-hotp(root.entry.id); } }
+            MenuItem { title: @tr("Show QR code…"); activated => { App.show-code-qr(root.entry.id); } }
             MenuSeparator { }
-            MenuItem { title: "Edit…"; activated => { App.edit-code(root.entry.id); } }
-            MenuItem { title: "Delete…"; activated => { App.ask-delete-code(root.entry.id); } }
+            MenuItem { title: @tr("Edit…"); activated => { App.edit-code(root.entry.id); } }
+            MenuItem { title: @tr("Delete…"); activated => { App.ask-delete-code(root.entry.id); } }
         }
     }
     HorizontalLayout {
@@ -804,7 +835,7 @@ component CodeItem inherits Rectangle {
             IconButton {
                 x: parent.width - self.width;
                 icon: Icons.refresh;
-                label: "Next code";
+                label: @tr("Next code");
                 clicked => { App.next-hotp(root.entry.id); }
             }
         }
@@ -829,13 +860,13 @@ component LoginItem inherits Rectangle {
     }
     ContextMenuArea {
         Menu {
-            MenuItem { title: "Copy username"; activated => { App.copy-username(root.entry.id); } }
-            MenuItem { title: "Copy password"; activated => { App.copy-password(root.entry.id); } }
-            if root.entry.otp-code != "": MenuItem { title: "Copy 2FA code"; activated => { App.copy-login-code(root.entry.id); } }
-            if root.entry.url != "": MenuItem { title: "Open website"; activated => { App.open-url(root.entry.id); } }
+            MenuItem { title: @tr("Copy username"); activated => { App.copy-username(root.entry.id); } }
+            MenuItem { title: @tr("Copy password"); activated => { App.copy-password(root.entry.id); } }
+            if root.entry.otp-code != "": MenuItem { title: @tr("Copy 2FA code"); activated => { App.copy-login-code(root.entry.id); } }
+            if root.entry.url != "": MenuItem { title: @tr("Open website"); activated => { App.open-url(root.entry.id); } }
             MenuSeparator { }
-            MenuItem { title: "Edit…"; activated => { App.edit-login(root.entry.id); } }
-            MenuItem { title: "Delete…"; activated => { App.ask-delete-login(root.entry.id); } }
+            MenuItem { title: @tr("Edit…"); activated => { App.edit-login(root.entry.id); } }
+            MenuItem { title: @tr("Delete…"); activated => { App.ask-delete-login(root.entry.id); } }
         }
     }
     HorizontalLayout {
@@ -918,28 +949,28 @@ component CodeTable inherits VerticalLayout {
             padding-right: 14px;
             spacing: 12px;
             Rectangle { width: 26px; }
-            HeaderCell { text: "SERVICE"; horizontal-stretch: 3; min-width: 60px; preferred-width: 100px; }
-            HeaderCell { text: "ACCOUNT"; horizontal-stretch: 3; min-width: 60px; preferred-width: 100px; }
-            HeaderCell { text: "CODE"; width: 120px; horizontal-alignment: right; }
-            HeaderCell { text: "TIME"; width: 56px; horizontal-alignment: right; }
+            HeaderCell { text: @tr("SERVICE"); horizontal-stretch: 3; min-width: 60px; preferred-width: 100px; }
+            HeaderCell { text: @tr("ACCOUNT"); horizontal-stretch: 3; min-width: 60px; preferred-width: 100px; }
+            HeaderCell { text: @tr("CODE"); width: 120px; horizontal-alignment: right; }
+            HeaderCell { text: @tr("TIME"); width: 56px; horizontal-alignment: right; }
         }
         HSeparator { y: parent.height - 1px; }
     }
     if App.code-total == 0: EmptyState {
         vertical-stretch: 1;
-        title: "No 2FA codes yet";
-        text: "Add one from a QR code screenshot (Win+Shift+S, then Ctrl+V here), a setup key, or import everything from Google Authenticator.";
+        title: @tr("No 2FA codes yet");
+        text: @tr("Add one from a QR code screenshot (Win+Shift+S, then Ctrl+V here), a setup key, or import everything from Google Authenticator.");
         Button {
-            text: "Add 2FA code";
+            text: @tr("Add 2FA code");
             primary: true;
             clicked => { App.dialog-error = ""; App.dialog-info = ""; App.dialog = Dialog.add-code; }
         }
-        Button { text: "Restore backup…"; clicked => { App.restore-backup(); } }
+        Button { text: @tr("Restore backup…"); clicked => { App.restore-backup(); } }
     }
     if App.code-total > 0 && App.codes.length == 0: EmptyState {
         vertical-stretch: 1;
-        title: "Nothing found";
-        text: "No 2FA code matches \"" + App.search + "\".";
+        title: @tr("Nothing found");
+        text: @tr("No 2FA code matches \"{}\".", App.search);
     }
     if App.codes.length > 0: ListView {
         vertical-stretch: 1;
@@ -962,25 +993,25 @@ component LoginTable inherits VerticalLayout {
             padding-right: 14px;
             spacing: 12px;
             Rectangle { width: 24px; }
-            HeaderCell { text: "TITLE"; horizontal-stretch: 3; min-width: 60px; preferred-width: 100px; }
-            HeaderCell { text: "USERNAME"; horizontal-stretch: 3; min-width: 60px; preferred-width: 100px; }
-            HeaderCell { text: "WEBSITE"; horizontal-stretch: 3; min-width: 60px; preferred-width: 100px; }
+            HeaderCell { text: @tr("TITLE"); horizontal-stretch: 3; min-width: 60px; preferred-width: 100px; }
+            HeaderCell { text: @tr("USERNAME"); horizontal-stretch: 3; min-width: 60px; preferred-width: 100px; }
+            HeaderCell { text: @tr("WEBSITE"); horizontal-stretch: 3; min-width: 60px; preferred-width: 100px; }
             HeaderCell { text: "2FA"; width: 36px; }
-            HeaderCell { text: "MODIFIED"; width: 90px; horizontal-alignment: right; }
+            HeaderCell { text: @tr("MODIFIED"); width: 90px; horizontal-alignment: right; }
         }
         HSeparator { y: parent.height - 1px; }
     }
     if App.login-total == 0: EmptyState {
         vertical-stretch: 1;
-        title: "No passwords yet";
-        text: "Save the logins of your websites here. With the browser extension, Authenticator can fill them in for you while it is unlocked.";
-        Button { text: "Add password"; primary: true; clicked => { App.new-login(); } }
-        Button { text: "Import from browser (CSV)…"; clicked => { App.import-csv(); } }
+        title: @tr("No passwords yet");
+        text: @tr("Save the logins of your websites here. With the browser extension, Authenticator can fill them in for you while it is unlocked.");
+        Button { text: @tr("Add password"); primary: true; clicked => { App.new-login(); } }
+        Button { text: @tr("Import from browser (CSV)…"); clicked => { App.import-csv(); } }
     }
     if App.login-total > 0 && App.logins.length == 0: EmptyState {
         vertical-stretch: 1;
-        title: "Nothing found";
-        text: "No password matches \"" + App.search + "\".";
+        title: @tr("Nothing found");
+        text: @tr("No password matches \"{}\".", App.search);
     }
     if App.logins.length > 0: ListView {
         vertical-stretch: 1;
@@ -1036,14 +1067,14 @@ component CodeDetails inherits Rectangle {
         }
         HorizontalLayout {
             spacing: 8px;
-            Button { text: "Copy code"; primary: true; clicked => { App.copy-code(root.entry.id); } }
-            if root.entry.hotp: Button { text: "Next code"; clicked => { App.next-hotp(root.entry.id); } }
-            Button { text: "Show QR code…"; clicked => { App.show-code-qr(root.entry.id); } }
-            Button { text: "Edit…"; clicked => { App.edit-code(root.entry.id); } }
+            Button { text: @tr("Copy code"); primary: true; clicked => { App.copy-code(root.entry.id); } }
+            if root.entry.hotp: Button { text: @tr("Next code"); clicked => { App.next-hotp(root.entry.id); } }
+            Button { text: @tr("Show QR code…"); clicked => { App.show-code-qr(root.entry.id); } }
+            Button { text: @tr("Edit…"); clicked => { App.edit-code(root.entry.id); } }
             Rectangle { horizontal-stretch: 1; }
         }
         Hint { text: root.entry.info; }
-        if root.entry.used-by != "": Hint { text: "Used by the saved login " + root.entry.used-by + "."; }
+        if root.entry.used-by != "": Hint { text: @tr("Used by the saved login {}.", root.entry.used-by); }
         Rectangle { vertical-stretch: 1; }
     }
 }
@@ -1061,15 +1092,15 @@ component LoginDetails inherits Rectangle {
             VerticalLayout { alignment: center; Avatar { letter: root.entry.initial; size: 28px; } }
             Text { text: root.entry.title; font-size: 16px; font-weight: 600; color: Palette.foreground; vertical-alignment: center; overflow: elide; }
             Rectangle { horizontal-stretch: 1; }
-            Button { text: "Edit…"; clicked => { App.edit-login(root.entry.id); } }
+            Button { text: @tr("Edit…"); clicked => { App.edit-login(root.entry.id); } }
         }
         DetailLine {
-            label: "Username";
+            label: @tr("Username");
             Text { text: root.entry.username == "" ? "—" : root.entry.username; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; color: Palette.foreground; }
-            IconButton { icon: Icons.copy; label: "Copy username"; enabled: root.entry.username != ""; clicked => { App.copy-username(root.entry.id); } }
+            IconButton { icon: Icons.copy; label: @tr("Copy username"); enabled: root.entry.username != ""; clicked => { App.copy-username(root.entry.id); } }
         }
         DetailLine {
-            label: "Password";
+            label: @tr("Password");
             Text {
                 text: root.shown ? App.revealed-password : "••••••••••••";
                 vertical-alignment: center;
@@ -1080,18 +1111,18 @@ component LoginDetails inherits Rectangle {
             }
             IconButton {
                 icon: root.shown ? Icons.eye-off : Icons.eye;
-                label: root.shown ? "Hide password" : "Show password";
+                label: root.shown ? @tr("Hide password") : @tr("Show password");
                 clicked => { if (root.shown) { App.revealed-id = -1; } else { App.reveal-password(root.entry.id); } }
             }
-            IconButton { icon: Icons.copy; label: "Copy password"; clicked => { App.copy-password(root.entry.id); } }
+            IconButton { icon: Icons.copy; label: @tr("Copy password"); clicked => { App.copy-password(root.entry.id); } }
         }
         DetailLine {
-            label: "Website";
+            label: @tr("Website");
             Text { text: root.entry.url == "" ? "—" : root.entry.url; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; color: Palette.foreground; }
-            IconButton { icon: Icons.open; label: "Open website"; enabled: root.entry.url != ""; clicked => { App.open-url(root.entry.id); } }
+            IconButton { icon: Icons.open; label: @tr("Open website"); enabled: root.entry.url != ""; clicked => { App.open-url(root.entry.id); } }
         }
         DetailLine {
-            label: "2FA code";
+            label: @tr("2FA code");
             Text {
                 text: root.entry.otp-code == "" ? "—" : root.entry.otp-code + "   (" + root.entry.otp-remaining + " s, " + root.entry.otp-title + ")";
                 vertical-alignment: center;
@@ -1100,11 +1131,11 @@ component LoginDetails inherits Rectangle {
                 color: root.entry.otp-code == "" ? Palette.foreground : root.entry.otp-warn ? Theme.danger : Theme.code;
                 font-weight: root.entry.otp-code == "" ? 400 : 600;
             }
-            IconButton { icon: Icons.copy; label: "Copy 2FA code"; enabled: root.entry.otp-code != ""; clicked => { App.copy-login-code(root.entry.id); } }
+            IconButton { icon: Icons.copy; label: @tr("Copy 2FA code"); enabled: root.entry.otp-code != ""; clicked => { App.copy-login-code(root.entry.id); } }
         }
         if root.entry.notes != "": HorizontalLayout {
             spacing: 10px;
-            FieldLabel { text: "Notes"; width: 80px; vertical-alignment: top; }
+            FieldLabel { text: @tr("Notes"); width: 80px; vertical-alignment: top; }
             Text { text: root.entry.notes; wrap: word-wrap; color: Palette.foreground; horizontal-stretch: 1; font-size: 12px; }
         }
         Rectangle { vertical-stretch: 1; }
@@ -1112,6 +1143,8 @@ component LoginDetails inherits Rectangle {
 }
 
 component StatusBar inherits Rectangle {
+    property <string> code-count: App.code-total == 1 ? @tr("1 code") : @tr("{} codes", App.code-total);
+    property <string> login-count: App.login-total == 1 ? @tr("1 password") : @tr("{} passwords", App.login-total);
     height: 24px;
     background: Theme.panel;
     HSeparator { y: 0; }
@@ -1121,15 +1154,15 @@ component StatusBar inherits Rectangle {
         spacing: 12px;
         Text {
             text: App.section == Section.codes
-                ? (App.codes.length != App.code-total ? App.codes.length + " of " : "") + (App.code-total == 1 ? "1 code" : App.code-total + " codes")
-                : (App.logins.length != App.login-total ? App.logins.length + " of " : "") + (App.login-total == 1 ? "1 password" : App.login-total + " passwords");
+                ? (App.codes.length != App.code-total ? @tr("{} of {}", App.codes.length, root.code-count) : root.code-count)
+                : (App.logins.length != App.login-total ? @tr("{} of {}", App.logins.length, root.login-count) : root.login-count);
             font-size: 11px;
             color: Theme.dim;
             vertical-alignment: center;
         }
         Text {
             // Only problems with the browser integration (details in its dialog).
-            text: App.browser-status-error ? "Browser integration: " + App.browser-status : "";
+            text: App.browser-status-error ? @tr("Browser integration: {}", App.browser-status) : "";
             font-size: 11px;
             color: Theme.danger;
             vertical-alignment: center;
@@ -1285,7 +1318,7 @@ component DialogFrame inherits Rectangle {
                     Text { text: root.title; font-size: 16px; font-weight: 600; color: Palette.foreground; horizontal-stretch: 1; vertical-alignment: center; }
                     if root.closable: IconButton {
                         icon: "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z";
-                        label: "Close";
+                        label: @tr("Close");
                         clicked => { App.close-dialog(); }
                     }
                 }
@@ -1307,7 +1340,7 @@ component Messages inherits VerticalLayout {
 }
 
 component AddCodeDialog inherits DialogFrame {
-    title: "Add 2FA code";
+    title: @tr("Add 2FA code");
     dialog-width: 520px;
     property <bool> advanced: false;
     property <int> kind-index: 0;
@@ -1328,86 +1361,86 @@ component AddCodeDialog inherits DialogFrame {
             alignment: start;
             padding-right: 14px;
             spacing: 10px;
-            SectionTitle { text: "From a QR code"; }
-            Hint { text: "Works with a website's setup QR code and with Google Authenticator's \"Transfer accounts\" export codes (add each code in turn)."; }
+            SectionTitle { text: @tr("From a QR code"); }
+            Hint { text: @tr("Works with a website's setup QR code and with Google Authenticator's \"Transfer accounts\" export codes (add each code in turn)."); }
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
-                Button { text: "Paste screenshot (Ctrl+V)"; primary: true; clicked => { App.paste-image(); } }
-                Button { text: "Scan screen"; enabled: App.can-scan-screen; clicked => { App.scan-screen(); } }
-                Button { text: "Open image…"; clicked => { App.open-image(); } }
+                Button { text: @tr("Paste screenshot (Ctrl+V)"); primary: true; clicked => { App.paste-image(); } }
+                Button { text: @tr("Scan screen"); enabled: App.can-scan-screen; clicked => { App.scan-screen(); } }
+                Button { text: @tr("Open image…"); clicked => { App.open-image(); } }
             }
-            Hint { text: "Tip: press Win+Shift+S, select the QR code, then press Ctrl+V here."; }
+            Hint { text: @tr("Tip: press Win+Shift+S, select the QR code, then press Ctrl+V here."); }
             HSeparator { }
-            SectionTitle { text: "Setup key"; }
+            SectionTitle { text: @tr("Setup key"); }
             HorizontalLayout {
                 spacing: 8px;
-                issuer := LineEdit { placeholder-text: "Service (e.g. GitHub)"; }
-                name := LineEdit { placeholder-text: "Account (e.g. you@example.com)"; }
+                issuer := LineEdit { placeholder-text: @tr("Service (e.g. GitHub)"); }
+                name := LineEdit { placeholder-text: @tr("Account (e.g. you@example.com)"); }
             }
             secret := LineEdit {
-                placeholder-text: "Secret key";
+                placeholder-text: @tr("Secret key");
                 accepted => { root.add(); }
             }
-            CheckBox { text: "Advanced options"; checked <=> root.advanced; }
+            CheckBox { text: @tr("Advanced options"); checked <=> root.advanced; }
             if root.advanced: HorizontalLayout {
                 spacing: 8px;
-                ComboBox { model: ["TOTP (time)", "HOTP (counter)"]; current-index <=> root.kind-index; }
+                ComboBox { model: [@tr("TOTP (time)"), @tr("HOTP (counter)")]; current-index <=> root.kind-index; }
                 ComboBox { model: ["SHA1", "SHA256", "SHA512"]; current-index <=> root.algo-index; }
-                ComboBox { model: ["6 digits", "7 digits", "8 digits"]; current-index <=> root.digits-index; }
-                if root.kind-index == 0: LineEdit { text <=> root.period-text; input-type: number; placeholder-text: "Period (s)"; width: 90px; }
-                if root.kind-index != 0: LineEdit { text <=> root.counter-text; input-type: number; placeholder-text: "Counter"; width: 90px; }
+                ComboBox { model: [@tr("6 digits"), @tr("7 digits"), @tr("8 digits")]; current-index <=> root.digits-index; }
+                if root.kind-index == 0: LineEdit { text <=> root.period-text; input-type: number; placeholder-text: @tr("Period (s)"); width: 90px; }
+                if root.kind-index != 0: LineEdit { text <=> root.counter-text; input-type: number; placeholder-text: @tr("Counter"); width: 90px; }
             }
             HorizontalLayout {
                 alignment: start;
-                Button { text: "Add"; clicked => { root.add(); } }
+                Button { text: @tr("Add"); clicked => { root.add(); } }
             }
             HSeparator { }
-            SectionTitle { text: "Link"; }
+            SectionTitle { text: @tr("Link"); }
             HorizontalLayout {
                 spacing: 8px;
                 link := LineEdit {
-                    placeholder-text: "otpauth://… or otpauth-migration://…";
+                    placeholder-text: @tr("otpauth://… or otpauth-migration://…");
                     accepted => { App.add-link(link.text); }
                 }
-                Button { text: "Add from link"; clicked => { App.add-link(link.text); } }
+                Button { text: @tr("Add from link"); clicked => { App.add-link(link.text); } }
             }
             HSeparator { }
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
-                Hint { text: "Moving from another device?"; vertical-alignment: center; }
-                Button { text: "Restore backup file…"; clicked => { App.restore-backup(); } }
+                Hint { text: @tr("Moving from another device?"); vertical-alignment: center; }
+                Button { text: @tr("Restore backup file…"); clicked => { App.restore-backup(); } }
             }
         }
     }
 }
 
 component EditCodeDialog inherits DialogFrame {
-    title: App.confirm-delete ? "Delete 2FA code?" : "Edit 2FA code";
+    title: App.confirm-delete ? @tr("Delete 2FA code?") : @tr("Edit 2FA code");
     if !App.confirm-delete: VerticalLayout {
         spacing: 8px;
-        FieldLabel { text: "Service"; }
-        LineEdit { text <=> App.edit-issuer; placeholder-text: "Service"; }
-        FieldLabel { text: "Account"; }
-        LineEdit { text <=> App.edit-name; placeholder-text: "Account"; }
+        FieldLabel { text: @tr("Service"); }
+        LineEdit { text <=> App.edit-issuer; placeholder-text: @tr("Service"); }
+        FieldLabel { text: @tr("Account"); }
+        LineEdit { text <=> App.edit-name; placeholder-text: @tr("Account"); }
         Hint { text: App.edit-code-info; }
     }
     if App.confirm-delete: ErrorText {
-        text: "\"" + App.edit-issuer + "\" will be removed from this PC. Make sure you can still sign in another way (for example, the code is also on your phone), or you may lose access to the account.";
+        text: @tr("\"{}\" will be removed from this PC. Make sure you can still sign in another way (for example, the code is also on your phone), or you may lose access to the account.", App.edit-issuer);
         font-size: 13px;
     }
     HorizontalLayout {
         spacing: 8px;
-        if !App.confirm-delete: Button { text: "Delete…"; clicked => { App.confirm-delete = true; } }
-        if !App.confirm-delete: Button { text: "Show QR code…"; clicked => { App.show-code-qr(App.edit-code-id); } }
+        if !App.confirm-delete: Button { text: @tr("Delete…"); clicked => { App.confirm-delete = true; } }
+        if !App.confirm-delete: Button { text: @tr("Show QR code…"); clicked => { App.show-code-qr(App.edit-code-id); } }
         Rectangle { horizontal-stretch: 1; }
         Button {
-            text: "Cancel";
+            text: @tr("Cancel");
             clicked => { if (App.confirm-delete) { App.confirm-delete = false; } else { App.close-dialog(); } }
         }
-        if !App.confirm-delete: Button { text: "Save"; primary: true; clicked => { App.save-code(); } }
-        if App.confirm-delete: Button { text: "Delete"; primary: true; clicked => { App.delete-code(App.edit-code-id); } }
+        if !App.confirm-delete: Button { text: @tr("Save"); primary: true; clicked => { App.save-code(); } }
+        if App.confirm-delete: Button { text: @tr("Delete"); primary: true; clicked => { App.delete-code(App.edit-code-id); } }
     }
 }
 
@@ -1415,7 +1448,7 @@ component GeneratorOptions inherits VerticalLayout {
     spacing: 6px;
     HorizontalLayout {
         spacing: 8px;
-        FieldLabel { text: "Length"; width: 50px; }
+        FieldLabel { text: @tr("Length"); width: 50px; }
         SpinBox {
             width: 110px;
             minimum: 4;
@@ -1432,18 +1465,18 @@ component GeneratorOptions inherits VerticalLayout {
         CheckBox { text: "0-9"; checked <=> App.gen-digits; toggled => { App.generator-changed(); } }
         CheckBox { text: "!@#"; checked <=> App.gen-symbols; toggled => { App.generator-changed(); } }
     }
-    CheckBox { text: "Avoid look-alike characters (Il1O0)"; checked <=> App.gen-similar; toggled => { App.generator-changed(); } }
+    CheckBox { text: @tr("Avoid look-alike characters (Il1O0)"); checked <=> App.gen-similar; toggled => { App.generator-changed(); } }
 }
 
 component EditLoginDialog inherits DialogFrame {
-    title: App.confirm-delete ? "Delete password?" : App.login-edit-id < 0 ? "Add password" : "Edit password";
+    title: App.confirm-delete ? @tr("Delete password?") : App.login-edit-id < 0 ? @tr("Add password") : @tr("Edit password");
     dialog-width: 560px;
     focus-frame: false;
     property <bool> show-password: false;
     property <bool> show-generator: false;
     Messages { }
     if App.confirm-delete: ErrorText {
-        text: "\"" + (App.login-title != "" ? App.login-title : App.login-url) + "\" will be deleted. If it is not saved anywhere else, you will need the website's \"forgot password\" option to get back in.";
+        text: @tr("\"{}\" will be deleted. If it is not saved anywhere else, you will need the website's \"forgot password\" option to get back in.", App.login-title != "" ? App.login-title : App.login-url);
         font-size: 13px;
     }
     if !App.confirm-delete: ScrollView {
@@ -1456,46 +1489,46 @@ component EditLoginDialog inherits DialogFrame {
             spacing: 6px;
             HorizontalLayout {
                 spacing: 10px;
-                FieldLabel { text: "Title"; width: 80px; }
+                FieldLabel { text: @tr("Title"); width: 80px; }
                 title-edit := LineEdit {
                     text <=> App.login-title;
-                    placeholder-text: "Name shown in the list (optional)";
+                    placeholder-text: @tr("Name shown in the list (optional)");
                     init => { self.focus(); }
                 }
             }
             HorizontalLayout {
                 spacing: 10px;
-                FieldLabel { text: "Website"; width: 80px; }
+                FieldLabel { text: @tr("Website"); width: 80px; }
                 LineEdit { text <=> App.login-url; placeholder-text: "https://example.com"; }
             }
             HorizontalLayout {
                 spacing: 10px;
-                FieldLabel { text: "Username"; width: 80px; }
-                LineEdit { text <=> App.login-username; placeholder-text: "Username or email"; }
+                FieldLabel { text: @tr("Username"); width: 80px; }
+                LineEdit { text <=> App.login-username; placeholder-text: @tr("Username or email"); }
             }
             HorizontalLayout {
                 spacing: 6px;
-                FieldLabel { text: "Password"; width: 84px; }
+                FieldLabel { text: @tr("Password"); width: 84px; }
                 LineEdit {
                     text <=> App.login-password;
                     input-type: root.show-password ? InputType.text : InputType.password;
-                    placeholder-text: "Password";
+                    placeholder-text: @tr("Password");
                 }
                 IconButton {
                     icon: root.show-password ? Icons.eye-off : Icons.eye;
-                    label: root.show-password ? "Hide password" : "Show password";
+                    label: root.show-password ? @tr("Hide password") : @tr("Show password");
                     clicked => { root.show-password = !root.show-password; }
                 }
                 IconButton {
                     icon: Icons.dice;
-                    label: "Generate a password";
+                    label: @tr("Generate a password");
                     clicked => { App.fill-generated(); root.show-password = true; }
                 }
             }
             HorizontalLayout {
                 padding-left: 90px;
                 LinkText {
-                    text: root.show-generator ? "Hide generator options" : "Generator options";
+                    text: root.show-generator ? @tr("Hide generator options") : @tr("Generator options");
                     clicked => { root.show-generator = !root.show-generator; }
                 }
             }
@@ -1505,7 +1538,7 @@ component EditLoginDialog inherits DialogFrame {
             }
             HorizontalLayout {
                 spacing: 10px;
-                FieldLabel { text: "2FA code"; width: 80px; }
+                FieldLabel { text: @tr("2FA code"); width: 80px; }
                 ComboBox {
                     model: App.otp-choices;
                     current-index <=> App.login-otp-index;
@@ -1513,7 +1546,7 @@ component EditLoginDialog inherits DialogFrame {
             }
             HorizontalLayout {
                 spacing: 10px;
-                FieldLabel { text: "Notes"; width: 80px; vertical-alignment: top; }
+                FieldLabel { text: @tr("Notes"); width: 80px; vertical-alignment: top; }
                 TextEdit {
                     text <=> App.login-notes;
                     height: 72px;
@@ -1524,19 +1557,19 @@ component EditLoginDialog inherits DialogFrame {
     }
     HorizontalLayout {
         spacing: 8px;
-        if !App.confirm-delete && App.login-edit-id >= 0: Button { text: "Delete…"; clicked => { App.confirm-delete = true; } }
+        if !App.confirm-delete && App.login-edit-id >= 0: Button { text: @tr("Delete…"); clicked => { App.confirm-delete = true; } }
         Rectangle { horizontal-stretch: 1; }
         Button {
-            text: "Cancel";
+            text: @tr("Cancel");
             clicked => { if (App.confirm-delete) { App.confirm-delete = false; } else { App.close-dialog(); } }
         }
-        if !App.confirm-delete: Button { text: "Save"; primary: true; clicked => { App.save-login(); } }
-        if App.confirm-delete: Button { text: "Delete"; primary: true; clicked => { App.delete-login(App.login-edit-id); } }
+        if !App.confirm-delete: Button { text: @tr("Save"); primary: true; clicked => { App.save-login(); } }
+        if App.confirm-delete: Button { text: @tr("Delete"); primary: true; clicked => { App.delete-login(App.login-edit-id); } }
     }
 }
 
 component GeneratorDialog inherits DialogFrame {
-    title: "Password generator";
+    title: @tr("Password generator");
     Rectangle {
         height: 44px;
         border-radius: 6px;
@@ -1555,8 +1588,8 @@ component GeneratorDialog inherits DialogFrame {
     }
     GeneratorOptions { }
     DialogButtons {
-        Button { text: "New password"; clicked => { App.generator-changed(); } }
-        Button { text: "Copy"; primary: true; clicked => { App.copy-generated(); } }
+        Button { text: @tr("New password"); clicked => { App.generator-changed(); } }
+        Button { text: @tr("Copy"); primary: true; clicked => { App.copy-generated(); } }
     }
 }
 
@@ -1586,7 +1619,7 @@ component PickList inherits Rectangle {
 }
 
 component ExportDialog inherits DialogFrame {
-    title: "Export and transfer";
+    title: @tr("Export and transfer");
     dialog-width: 640px;
     function submit() {
         App.export-backup(pw.text, pw2.text);
@@ -1602,20 +1635,20 @@ component ExportDialog inherits DialogFrame {
         VerticalLayout {
             spacing: 6px;
             HorizontalLayout {
-                SectionTitle { text: "2FA codes (" + App.export-code-count + "/" + App.export-codes.length + ")"; horizontal-stretch: 1; }
-                LinkText { text: "All"; clicked => { App.pick-all(true, true); } }
+                SectionTitle { text: @tr("2FA codes ({}/{})", App.export-code-count, App.export-codes.length); horizontal-stretch: 1; }
+                LinkText { text: @tr("All"); clicked => { App.pick-all(true, true); } }
                 Rectangle { width: 8px; }
-                LinkText { text: "None"; clicked => { App.pick-all(true, false); } }
+                LinkText { text: @tr("None"); clicked => { App.pick-all(true, false); } }
             }
             PickList { rows: App.export-codes; codes: true; vertical-stretch: 1; }
         }
         VerticalLayout {
             spacing: 6px;
             HorizontalLayout {
-                SectionTitle { text: "Passwords (" + App.export-login-count + "/" + App.export-logins.length + ")"; horizontal-stretch: 1; }
-                LinkText { text: "All"; clicked => { App.pick-all(false, true); } }
+                SectionTitle { text: @tr("Passwords ({}/{})", App.export-login-count, App.export-logins.length); horizontal-stretch: 1; }
+                LinkText { text: @tr("All"); clicked => { App.pick-all(false, true); } }
                 Rectangle { width: 8px; }
-                LinkText { text: "None"; clicked => { App.pick-all(false, false); } }
+                LinkText { text: @tr("None"); clicked => { App.pick-all(false, false); } }
             }
             PickList { rows: App.export-logins; codes: false; vertical-stretch: 1; }
         }
@@ -1626,26 +1659,26 @@ component ExportDialog inherits DialogFrame {
         VerticalLayout {
             spacing: 6px;
             horizontal-stretch: 1;
-            SectionTitle { text: "QR codes"; }
-            Hint { text: "For Google Authenticator, this app on Android and most authenticators. 2FA codes only. Anyone who sees them can copy your accounts."; }
+            SectionTitle { text: @tr("QR codes"); }
+            Hint { text: @tr("For Google Authenticator, this app on Android and most authenticators. 2FA codes only. Anyone who sees them can copy your accounts."); }
             Rectangle { vertical-stretch: 1; }
             HorizontalLayout {
                 alignment: start;
-                Button { text: "Show QR codes…"; enabled: App.export-code-count > 0; clicked => { App.export-qr(); } }
+                Button { text: @tr("Show QR codes…"); enabled: App.export-code-count > 0; clicked => { App.export-qr(); } }
             }
         }
         VSeparator { }
         VerticalLayout {
             spacing: 6px;
             horizontal-stretch: 1;
-            SectionTitle { text: "Encrypted backup file"; }
-            Hint { text: "The selected codes and passwords, protected by a password (Argon2id + AES-256). Opens in this app on Android or another PC."; }
-            pw := LineEdit { input-type: password; placeholder-text: "Backup password (8+ characters)"; }
-            pw2 := LineEdit { input-type: password; placeholder-text: "Repeat password"; accepted => { root.submit(); } }
+            SectionTitle { text: @tr("Encrypted backup file"); }
+            Hint { text: @tr("The selected codes and passwords, protected by a password (Argon2id + AES-256). Opens in this app on Android or another PC."); }
+            pw := LineEdit { input-type: password; placeholder-text: @tr("Backup password (8+ characters)"); }
+            pw2 := LineEdit { input-type: password; placeholder-text: @tr("Repeat password"); accepted => { root.submit(); } }
             HorizontalLayout {
                 alignment: start;
                 Button {
-                    text: "Save backup file…";
+                    text: @tr("Save backup file…");
                     primary: true;
                     enabled: App.export-code-count + App.export-login-count > 0;
                     clicked => { root.submit(); }
@@ -1660,8 +1693,8 @@ component QrDialog inherits DialogFrame {
     dialog-width: 480px;
     Hint {
         text: App.qr-account-id >= 0
-            ? "Scan it with Google Authenticator, this app on Android or any other authenticator app."
-            : "In Google Authenticator: Transfer accounts → Import accounts. In this app on Android: + → Scan QR code.";
+            ? @tr("Scan it with Google Authenticator, this app on Android or any other authenticator app.")
+            : @tr("In Google Authenticator: Transfer accounts → Import accounts. In this app on Android: + → Scan QR code.");
         horizontal-alignment: center;
     }
     qr-area := Rectangle {
@@ -1681,19 +1714,19 @@ component QrDialog inherits DialogFrame {
                 source: App.qr-images[App.qr-index];
                 image-rendering: pixelated;
                 accessible-role: image;
-                accessible-label: "QR code";
+                accessible-label: @tr("QR code");
             }
         }
     }
     if App.qr-images.length > 1: Text {
-        text: "Code " + (App.qr-index + 1) + " of " + App.qr-images.length;
+        text: @tr("Code {} of {}", App.qr-index + 1, App.qr-images.length);
         font-weight: 600;
         horizontal-alignment: center;
         color: Palette.foreground;
     }
     Hint { text: App.qr-note; horizontal-alignment: center; visible: App.qr-note != ""; }
     Text {
-        text: "Anyone who sees this code can copy the account. Close it when you are done.";
+        text: @tr("Anyone who sees this code can copy the account. Close it when you are done.");
         font-size: 12px;
         color: Theme.warn;
         wrap: word-wrap;
@@ -1702,16 +1735,16 @@ component QrDialog inherits DialogFrame {
     Messages { }
     HorizontalLayout {
         spacing: 8px;
-        if App.qr-account-id >= 0: Button { text: "Copy setup key"; clicked => { App.copy-secret(App.qr-account-id); } }
+        if App.qr-account-id >= 0: Button { text: @tr("Copy setup key"); clicked => { App.copy-secret(App.qr-account-id); } }
         Rectangle { horizontal-stretch: 1; }
-        if App.qr-images.length > 1: Button { text: "Previous"; enabled: App.qr-index > 0; clicked => { App.qr-index -= 1; } }
-        if App.qr-index < App.qr-images.length - 1: Button { text: "Next"; primary: true; clicked => { App.qr-index += 1; } }
-        if App.qr-index >= App.qr-images.length - 1: Button { text: "Done"; primary: true; clicked => { App.close-dialog(); } }
+        if App.qr-images.length > 1: Button { text: @tr("Previous"); enabled: App.qr-index > 0; clicked => { App.qr-index -= 1; } }
+        if App.qr-index < App.qr-images.length - 1: Button { text: @tr("Next"); primary: true; clicked => { App.qr-index += 1; } }
+        if App.qr-index >= App.qr-images.length - 1: Button { text: @tr("Done"); primary: true; clicked => { App.close-dialog(); } }
     }
 }
 
 component PinDialog inherits DialogFrame {
-    title: "Confirm it's you";
+    title: @tr("Confirm it's you");
     dialog-width: 400px;
     focus-frame: false;
     function submit() {
@@ -1721,41 +1754,41 @@ component PinDialog inherits DialogFrame {
     Hint { text: App.pin-reason; }
     pin := LineEdit {
         input-type: password;
-        placeholder-text: "PIN or password";
+        placeholder-text: @tr("PIN or password");
         init => { self.focus(); }
         accepted => { root.submit(); }
     }
     Messages { }
     DialogButtons {
-        Button { text: "Cancel"; clicked => { App.close-dialog(); } }
-        Button { text: "Continue"; primary: true; clicked => { root.submit(); } }
+        Button { text: @tr("Cancel"); clicked => { App.close-dialog(); } }
+        Button { text: @tr("Continue"); primary: true; clicked => { root.submit(); } }
     }
 }
 
 component RestoreDialog inherits DialogFrame {
-    title: "Restore backup";
+    title: @tr("Restore backup");
     dialog-width: 400px;
     focus-frame: false;
     function submit() {
         App.restore-password(pw.text);
         pw.text = "";
     }
-    Hint { text: "Enter the password used when the backup was created. Codes and passwords are added to the ones already here; nothing is deleted."; }
+    Hint { text: @tr("Enter the password used when the backup was created. Codes and passwords are added to the ones already here; nothing is deleted."); }
     pw := LineEdit {
         input-type: password;
-        placeholder-text: "Backup password";
+        placeholder-text: @tr("Backup password");
         init => { self.focus(); }
         accepted => { root.submit(); }
     }
     Messages { }
     DialogButtons {
-        Button { text: "Cancel"; clicked => { App.close-dialog(); } }
-        Button { text: "Restore"; primary: true; clicked => { root.submit(); } }
+        Button { text: @tr("Cancel"); clicked => { App.close-dialog(); } }
+        Button { text: @tr("Restore"); primary: true; clicked => { root.submit(); } }
     }
 }
 
 component SettingsDialog inherits DialogFrame {
-    title: "Settings";
+    title: @tr("Settings");
     dialog-width: 560px;
     function submit-pin() {
         App.change-pin(current.text, new-pin.text, confirm.text);
@@ -1772,78 +1805,94 @@ component SettingsDialog inherits DialogFrame {
             alignment: start;
             padding-right: 14px;
             spacing: 8px;
-            SectionTitle { text: "Security"; }
+            SectionTitle { text: @tr("Security"); }
             HorizontalLayout {
                 spacing: 10px;
-                FieldLabel { text: "Lock automatically"; width: 150px; }
+                FieldLabel { text: @tr("Lock automatically"); width: 150px; }
                 ComboBox {
-                    model: ["After 1 minute without use", "After 5 minutes without use", "After 15 minutes without use", "After 1 hour without use", "Never"];
+                    model: [@tr("After 1 minute without use"), @tr("After 5 minutes without use"), @tr("After 15 minutes without use"), @tr("After 1 hour without use"), @tr("Never")];
                     current-index <=> App.auto-lock-index;
                     selected => { App.settings-changed(); }
                 }
             }
             HorizontalLayout {
                 spacing: 10px;
-                FieldLabel { text: "Clipboard"; width: 150px; }
+                FieldLabel { text: @tr("Clipboard"); width: 150px; }
                 ComboBox {
-                    model: ["Clear clipboard after 15 seconds", "Clear clipboard after 30 seconds", "Clear clipboard after 60 seconds", "Never clear clipboard"];
+                    model: [@tr("Clear clipboard after 15 seconds"), @tr("Clear clipboard after 30 seconds"), @tr("Clear clipboard after 60 seconds"), @tr("Never clear clipboard")];
                     current-index <=> App.clipboard-index;
                     selected => { App.settings-changed(); }
                 }
             }
             Switch {
-                text: "Lock when Windows locks or goes to sleep";
+                text: @tr("Lock when Windows locks or goes to sleep");
                 checked <=> App.lock-on-session-lock;
                 toggled => { App.settings-changed(); }
             }
             Switch {
-                text: "Hide this window from screenshots and screen sharing";
+                text: @tr("Hide this window from screenshots and screen sharing");
                 checked <=> App.hide-from-capture;
                 toggled => { App.settings-changed(); }
             }
             HSeparator { }
-            SectionTitle { text: "Windows"; }
+            SectionTitle { text: @tr("Windows"); }
             Switch {
-                text: "Keep running in the notification area when closed";
+                text: @tr("Keep running in the notification area when closed");
                 checked <=> App.close-to-tray;
                 enabled: App.tray-supported;
                 toggled => { App.settings-changed(); }
             }
             Switch {
-                text: "Start with Windows (locked, in the notification area)";
+                text: @tr("Start with Windows (locked, in the notification area)");
                 checked <=> App.start-with-windows;
                 enabled: App.tray-supported;
                 toggled => { App.start-with-windows-changed(self.checked); }
             }
             HSeparator { }
-            SectionTitle { text: "Browser extension"; }
+            SectionTitle { text: @tr("Browser extension"); }
             Switch {
-                text: "Ask me in this window before giving a password to the browser";
+                text: @tr("Ask me in this window before giving a password to the browser");
                 checked <=> App.confirm-browser-access;
                 toggled => { App.settings-changed(); }
             }
             HorizontalLayout {
                 alignment: start;
-                Button { text: "Browser integration…"; clicked => { App.open-browser(); } }
+                Button { text: @tr("Browser integration…"); clicked => { App.open-browser(); } }
             }
             HSeparator { }
-            SectionTitle { text: "Change PIN"; }
-            current := LineEdit { input-type: password; placeholder-text: "Current PIN or password"; }
+            SectionTitle { text: @tr("Backup"); }
+            HorizontalLayout {
+                alignment: start;
+                Button { text: @tr("Automatic backup…"); clicked => { App.open-backup(); } }
+            }
+            HSeparator { }
+            SectionTitle { text: @tr("Language"); }
+            HorizontalLayout {
+                alignment: start;
+                ComboBox {
+                    model: ["English", "Português"];
+                    current-index <=> App.language-index;
+                    selected => { App.language-changed(self.current-index); }
+                }
+            }
+            HSeparator { }
+            SectionTitle { text: @tr("Change PIN"); }
+            current := LineEdit { input-type: password; placeholder-text: @tr("Current PIN or password"); }
             HorizontalLayout {
                 spacing: 8px;
-                new-pin := LineEdit { input-type: password; placeholder-text: "New PIN or password"; }
-                confirm := LineEdit { input-type: password; placeholder-text: "Repeat new PIN"; accepted => { root.submit-pin(); } }
+                new-pin := LineEdit { input-type: password; placeholder-text: @tr("New PIN or password"); }
+                confirm := LineEdit { input-type: password; placeholder-text: @tr("Repeat new PIN"); accepted => { root.submit-pin(); } }
             }
             HorizontalLayout {
                 alignment: start;
-                Button { text: "Change PIN"; clicked => { root.submit-pin(); } }
+                Button { text: @tr("Change PIN"); clicked => { root.submit-pin(); } }
             }
         }
     }
 }
 
 component BrowserDialog inherits DialogFrame {
-    title: "Browser integration";
+    title: @tr("Browser integration");
     dialog-width: 600px;
     Messages { }
     ScrollView {
@@ -1855,10 +1904,10 @@ component BrowserDialog inherits DialogFrame {
             padding-right: 14px;
             spacing: 8px;
             Hint {
-                text: "The Authenticator extension fills in your saved logins and 2FA codes on websites. It talks only to this app, on this PC, and only while the app is unlocked. Nothing goes over the internet.";
+                text: @tr("The Authenticator extension fills in your saved logins and 2FA codes on websites. It talks only to this app, on this PC, and only while the app is unlocked. Nothing goes over the internet.");
             }
             Switch {
-                text: "Allow the browser extension to connect";
+                text: @tr("Allow the browser extension to connect");
                 checked <=> App.browser-enabled;
                 toggled => { App.browser-toggled(self.checked); }
             }
@@ -1870,11 +1919,11 @@ component BrowserDialog inherits DialogFrame {
             }
             if App.browser-enabled: VerticalLayout {
                 spacing: 8px;
-                SectionTitle { text: "Install the extension (once per browser)"; }
-                Hint { text: "Works in Chromium-based browsers: Thorium, Chrome, Edge, Brave, Vivaldi, Opera."; }
-                Text { text: "1. Open the extensions page (thorium://extensions, chrome://extensions or edge://extensions)."; wrap: word-wrap; font-size: 12px; color: Palette.foreground; }
-                Text { text: "2. Turn on \"Developer mode\"."; wrap: word-wrap; font-size: 12px; color: Palette.foreground; }
-                Text { text: "3. Click \"Load unpacked\" and choose this folder:"; wrap: word-wrap; font-size: 12px; color: Palette.foreground; }
+                SectionTitle { text: @tr("Install the extension (once per browser)"); }
+                Hint { text: @tr("Works in Chromium-based browsers: Thorium, Chrome, Edge, Brave, Vivaldi, Opera."); }
+                Text { text: @tr("1. Open the extensions page (thorium://extensions, chrome://extensions or edge://extensions)."); wrap: word-wrap; font-size: 12px; color: Palette.foreground; }
+                Text { text: @tr("2. Turn on \"Developer mode\"."); wrap: word-wrap; font-size: 12px; color: Palette.foreground; }
+                Text { text: @tr("3. Click \"Load unpacked\" and choose this folder:"); wrap: word-wrap; font-size: 12px; color: Palette.foreground; }
                 HorizontalLayout {
                     spacing: 6px;
                     Rectangle {
@@ -1886,14 +1935,14 @@ component BrowserDialog inherits DialogFrame {
                         horizontal-stretch: 1;
                         Text { x: 8px; width: parent.width - 16px; text: App.browser-folder; font-size: 12px; overflow: elide; color: Palette.foreground; }
                     }
-                    Button { text: "Copy"; clicked => { App.browser-copy-path(); } }
-                    Button { text: "Open folder"; clicked => { App.browser-open-folder(); } }
+                    Button { text: @tr("Copy"); clicked => { App.browser-copy-path(); } }
+                    Button { text: @tr("Open folder"); clicked => { App.browser-open-folder(); } }
                 }
-                Text { text: "4. The extension opens its settings: click \"Connect\" there, then \"Allow\" here if both show the same code."; wrap: word-wrap; font-size: 12px; color: Palette.foreground; }
-                Hint { text: "Shortcut on a login page: Ctrl+Shift+U fills the login (and the 2FA code on the next page)."; }
+                Text { text: @tr("4. The extension opens its settings: click \"Connect\" there, then \"Allow\" here if both show the same code."); wrap: word-wrap; font-size: 12px; color: Palette.foreground; }
+                Hint { text: @tr("Shortcut on a login page: Ctrl+Shift+U fills the login (and the 2FA code on the next page)."); }
                 HSeparator { }
-                SectionTitle { text: "Connected browsers"; }
-                if App.browser-clients.length == 0: Hint { text: "None yet."; }
+                SectionTitle { text: @tr("Connected browsers"); }
+                if App.browser-clients.length == 0: Hint { text: @tr("None yet."); }
                 for client in App.browser-clients: HorizontalLayout {
                     spacing: 8px;
                     height: 32px;
@@ -1904,19 +1953,134 @@ component BrowserDialog inherits DialogFrame {
                         Text { text: client.name; color: Palette.foreground; overflow: elide; }
                         Text { text: client.detail; font-size: 11px; color: Theme.dim; overflow: elide; }
                     }
-                    Button { text: "Disconnect"; clicked => { App.browser-remove(client.id); } }
+                    Button { text: @tr("Disconnect"); clicked => { App.browser-remove(client.id); } }
                 }
             }
         }
     }
 }
 
+component BackupSetup inherits VerticalLayout {
+    spacing: 8px;
+    function submit() {
+        App.backup-enable(pw.text, confirm.text);
+    }
+    SectionTitle { text: @tr("Folder"); }
+    HorizontalLayout {
+        spacing: 6px;
+        Rectangle {
+            border-radius: 4px;
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Palette.border;
+            height: 30px;
+            horizontal-stretch: 1;
+            Text {
+                x: 8px;
+                width: parent.width - 16px;
+                text: App.backup-folder == "" ? @tr("No folder chosen") : App.backup-folder;
+                font-size: 12px;
+                overflow: elide;
+                color: App.backup-folder == "" ? Theme.dim : Palette.foreground;
+            }
+        }
+        Button { text: @tr("Choose folder…"); clicked => { App.backup-choose-folder(); } }
+    }
+    SectionTitle { text: @tr("Password of the backup files"); }
+    Hint { text: @tr("You need it to restore a backup, so write it down somewhere safe."); }
+    HorizontalLayout {
+        spacing: 8px;
+        pw := LineEdit { input-type: password; placeholder-text: @tr("Password (at least 8 characters)"); }
+        confirm := LineEdit { input-type: password; placeholder-text: @tr("Repeat password"); accepted => { root.submit(); } }
+    }
+    Messages { }
+    DialogButtons {
+        Button { text: @tr("Cancel"); clicked => { App.close-dialog(); } }
+        Button { text: @tr("Turn on"); primary: true; clicked => { root.submit(); } }
+    }
+}
+
+component BackupStatus inherits VerticalLayout {
+    spacing: 8px;
+    DetailLine {
+        label: @tr("Folder");
+        Text { text: App.backup-folder; overflow: elide; vertical-alignment: center; color: Palette.foreground; horizontal-stretch: 1; }
+    }
+    Text {
+        text: App.backup-status;
+        wrap: word-wrap;
+        color: App.backup-status-error ? Theme.danger : Palette.foreground;
+    }
+    if App.backup-password-shown != "": DetailLine {
+        label: @tr("Password");
+        Text { text: App.backup-password-shown; font-family: "Consolas"; overflow: elide; vertical-alignment: center; color: Palette.foreground; horizontal-stretch: 1; }
+    }
+    Hint { text: @tr("To restore one, use File, Restore backup…, and enter this password."); }
+    Messages { }
+    DialogButtons {
+        Button { text: @tr("Turn off"); clicked => { App.backup-disable(); } }
+        Button { text: @tr("Show password"); clicked => { App.backup-reveal(); } }
+        Button { text: @tr("Back up now"); primary: true; clicked => { App.backup-now(); } }
+    }
+}
+
+component BackupDialog inherits DialogFrame {
+    title: @tr("Automatic backup");
+    dialog-width: 560px;
+    Hint {
+        text: @tr("Keeps an encrypted copy of your 2FA codes and passwords in a folder you choose, written a few seconds after every change. One file per day; the newest 7 are kept. Choose a folder that a sync program copies (OneDrive, Dropbox…) or a USB drive: the app itself never uses the internet.");
+    }
+    if !App.backup-on: BackupSetup { }
+    if App.backup-on: BackupStatus { }
+}
+
+component CheckDialog inherits DialogFrame {
+    title: @tr("Password check");
+    dialog-width: 620px;
+    dialog-height: 560px;
+    Text { text: App.check-summary; wrap: word-wrap; color: Palette.foreground; }
+    Hint { text: @tr("Checked on this PC; nothing is sent anywhere. Click a login to change its password."); }
+    if App.check-rows.length > 0: Rectangle {
+        border-width: 1px;
+        border-color: Palette.border;
+        border-radius: 4px;
+        vertical-stretch: 1;
+        min-height: 120px;
+        preferred-height: 400px;
+        ListView {
+            for row in App.check-rows: Rectangle {
+                height: 52px;
+                background: touch.has-hover ? Theme.faint : transparent;
+                touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { App.check-open(row.id); }
+                }
+                VerticalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    alignment: center;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: row.title; font-weight: 600; overflow: elide; color: Palette.foreground; }
+                        Text { text: row.username; overflow: elide; color: Theme.dim; horizontal-stretch: 1; }
+                    }
+                    Text { text: row.issues; font-size: 12px; overflow: elide; color: Theme.warn; }
+                }
+            }
+        }
+    }
+    DialogButtons {
+        Button { text: @tr("Close"); clicked => { App.close-dialog(); } }
+    }
+}
+
 component PairDialog inherits DialogFrame {
-    title: "Connect a browser?";
+    title: @tr("Connect a browser?");
     dialog-width: 420px;
     closable: false;
     Text {
-        text: "\"" + App.pair-name + "\" wants to use your saved logins. Allow it only if you just clicked \"Connect\" in the Authenticator extension and it shows the same code:";
+        text: @tr("\"{}\" wants to use your saved logins. Allow it only if you just clicked \"Connect\" in the Authenticator extension and it shows the same code:", App.pair-name);
         wrap: word-wrap;
         color: Palette.foreground;
     }
@@ -1929,24 +2093,24 @@ component PairDialog inherits DialogFrame {
         color: Theme.brand;
     }
     DialogButtons {
-        Button { text: "Deny"; clicked => { App.pair-answer(false); } }
-        Button { text: "Allow"; primary: true; clicked => { App.pair-answer(true); } }
+        Button { text: @tr("Deny"); clicked => { App.pair-answer(false); } }
+        Button { text: @tr("Allow"); primary: true; clicked => { App.pair-answer(true); } }
     }
 }
 
 component AccessDialog inherits DialogFrame {
-    title: "Give a password to the browser?";
+    title: @tr("Give a password to the browser?");
     dialog-width: 420px;
     closable: false;
     Text { text: App.access-text; wrap: word-wrap; color: Palette.foreground; }
     DialogButtons {
-        Button { text: "Deny"; clicked => { App.access-answer(false); } }
-        Button { text: "Allow"; primary: true; clicked => { App.access-answer(true); } }
+        Button { text: @tr("Deny"); clicked => { App.access-answer(false); } }
+        Button { text: @tr("Allow"); primary: true; clicked => { App.access-answer(true); } }
     }
 }
 
 component AboutDialog inherits DialogFrame {
-    title: "About Authenticator";
+    title: @tr("About Authenticator");
     dialog-width: 520px;
     HorizontalLayout {
         spacing: 14px;
@@ -1954,13 +2118,15 @@ component AboutDialog inherits DialogFrame {
         VerticalLayout {
             alignment: center;
             Text { text: "Authenticator " + App.version; font-size: 15px; font-weight: 600; color: Palette.foreground; }
-            Hint { text: "2FA codes and passwords, completely offline."; }
+            Hint { text: @tr("2FA codes and passwords, completely offline."); }
         }
     }
-    Hint { text: "Data file (encrypted): " + App.data-path; }
-    SectionTitle { text: "Keyboard"; }
+    Hint { text: @tr("Data file (encrypted): {}", App.data-path); }
+    SectionTitle { text: @tr("Keyboard"); }
     Hint {
-        text: "Ctrl+N add code · Ctrl+Shift+N add password · Ctrl+F search · Ctrl+1 / Ctrl+2 switch lists\nEnter or double-click: copy code / password · Ctrl+C copy · Ctrl+B copy username · Ctrl+T copy 2FA code of a login · Ctrl+U open website · Ctrl+E edit · Del delete\nCtrl+V paste a QR code screenshot · Ctrl+G password generator · Ctrl+L lock · Ctrl+W hide to the notification area · Ctrl+Q quit";
+        text: @tr("Ctrl+N add code · Ctrl+Shift+N add password · Ctrl+F search · Ctrl+1 / Ctrl+2 switch lists") + "\n"
+            + @tr("Enter or double-click: copy code / password · Ctrl+C copy · Ctrl+B copy username · Ctrl+T copy 2FA code of a login · Ctrl+U open website · Ctrl+E edit · Del delete") + "\n"
+            + @tr("Ctrl+V paste a QR code screenshot · Ctrl+G password generator · Ctrl+L lock · Ctrl+W hide to the notification area · Ctrl+Q quit");
     }
     AboutSlint { }
 }
@@ -1994,37 +2160,38 @@ export component AppWindow inherits Window {
     MenuBar {
         visible: root.unlocked;
         Menu {
-            title: "File";
-            MenuItem { title: "Lock"; shortcut: @keys(Control + L); activated => { App.lock(); } }
+            title: @tr("File");
+            MenuItem { title: @tr("Lock"); shortcut: @keys(Control + L); activated => { App.lock(); } }
             MenuSeparator { }
-            MenuItem { title: "Export / back up…"; enabled: root.free; activated => { App.open-export(); } }
-            MenuItem { title: "Restore backup…"; enabled: root.free; activated => { App.restore-backup(); } }
-            MenuItem { title: "Import passwords from browser (CSV)…"; enabled: root.free; activated => { App.import-csv(); } }
+            MenuItem { title: @tr("Export / back up…"); enabled: root.free; activated => { App.open-export(); } }
+            MenuItem { title: @tr("Restore backup…"); enabled: root.free; activated => { App.restore-backup(); } }
+            MenuItem { title: @tr("Import passwords from browser (CSV)…"); enabled: root.free; activated => { App.import-csv(); } }
+            MenuItem { title: @tr("Automatic backup…"); enabled: root.free; activated => { App.open-backup(); } }
             MenuSeparator { }
-            MenuItem { title: "Settings…"; enabled: root.free; activated => { App.open-settings(); } }
+            MenuItem { title: @tr("Settings…"); enabled: root.free; activated => { App.open-settings(); } }
             MenuSeparator { }
-            MenuItem { title: "Hide to notification area"; shortcut: @keys(Control + W); enabled: App.tray-supported; activated => { App.hide-window(); } }
-            MenuItem { title: "Quit"; shortcut: @keys(Control + Q); activated => { App.quit(); } }
+            MenuItem { title: @tr("Hide to notification area"); shortcut: @keys(Control + W); enabled: App.tray-supported; activated => { App.hide-window(); } }
+            MenuItem { title: @tr("Quit"); shortcut: @keys(Control + Q); activated => { App.quit(); } }
         }
         Menu {
-            title: "Entry";
-            MenuItem { title: "Add 2FA code…"; shortcut: @keys(Control + N); enabled: root.free; activated => { root.open-add-code(); } }
+            title: @tr("Entry");
+            MenuItem { title: @tr("Add 2FA code…"); shortcut: @keys(Control + N); enabled: root.free; activated => { root.open-add-code(); } }
             MenuItem {
-                title: "Add password…";
+                title: @tr("Add password…");
                 shortcut: @keys(Control + Shift + N);
                 enabled: root.free;
                 activated => { App.section = Section.passwords; App.section-changed(); App.new-login(); }
             }
             MenuSeparator { }
             MenuItem {
-                title: "Edit…";
+                title: @tr("Edit…");
                 enabled: root.free && (App.section == Section.codes ? App.code-index >= 0 : App.login-index >= 0);
                 activated => {
                     if (App.section == Section.codes) { App.edit-code(App.codes[App.code-index].id); } else { App.edit-login(App.logins[App.login-index].id); }
                 }
             }
             MenuItem {
-                title: "Delete…";
+                title: @tr("Delete…");
                 enabled: root.free && (App.section == Section.codes ? App.code-index >= 0 : App.login-index >= 0);
                 activated => {
                     if (App.section == Section.codes) { App.ask-delete-code(App.codes[App.code-index].id); } else { App.ask-delete-login(App.logins[App.login-index].id); }
@@ -2032,36 +2199,37 @@ export component AppWindow inherits Window {
             }
             MenuSeparator { }
             MenuItem {
-                title: "Show QR code…";
+                title: @tr("Show QR code…");
                 enabled: root.free && App.section == Section.codes && App.code-index >= 0;
                 activated => { App.show-code-qr(App.codes[App.code-index].id); }
             }
             MenuItem {
-                title: "Open website";
+                title: @tr("Open website");
                 enabled: root.free && App.section == Section.passwords && App.login-index >= 0;
                 activated => { App.open-url(App.logins[App.login-index].id); }
             }
         }
         Menu {
-            title: "View";
-            MenuItem { title: "2FA codes"; shortcut: @keys(Control + "1"); activated => { App.section = Section.codes; App.section-changed(); } }
-            MenuItem { title: "Passwords"; shortcut: @keys(Control + "2"); activated => { App.section = Section.passwords; App.section-changed(); } }
+            title: @tr("View");
+            MenuItem { title: @tr("2FA codes"); shortcut: @keys(Control + "1"); activated => { App.section = Section.codes; App.section-changed(); } }
+            MenuItem { title: @tr("Passwords"); shortcut: @keys(Control + "2"); activated => { App.section = Section.passwords; App.section-changed(); } }
             MenuSeparator { }
-            MenuItem { title: "Search"; shortcut: @keys(Control + F); enabled: root.free; activated => { main.focus-search(); } }
+            MenuItem { title: @tr("Search"); shortcut: @keys(Control + F); enabled: root.free; activated => { main.focus-search(); } }
         }
         Menu {
-            title: "Tools";
-            MenuItem { title: "Password generator…"; shortcut: @keys(Control + G); enabled: root.free; activated => { App.dialog-error = ""; App.generator-changed(); App.dialog = Dialog.generator; } }
+            title: @tr("Tools");
+            MenuItem { title: @tr("Password generator…"); shortcut: @keys(Control + G); enabled: root.free; activated => { App.dialog-error = ""; App.generator-changed(); App.dialog = Dialog.generator; } }
+            MenuItem { title: @tr("Password check…"); enabled: root.free; activated => { App.open-check(); } }
             MenuSeparator { }
-            MenuItem { title: "Paste QR code screenshot"; enabled: root.free; activated => { App.section = Section.codes; App.section-changed(); App.paste-image(); } }
-            MenuItem { title: "Scan screen for a QR code"; enabled: root.free && App.can-scan-screen; activated => { App.section = Section.codes; App.section-changed(); App.scan-screen(); } }
-            MenuItem { title: "Open QR code image…"; enabled: root.free; activated => { App.section = Section.codes; App.section-changed(); App.open-image(); } }
+            MenuItem { title: @tr("Paste QR code screenshot"); enabled: root.free; activated => { App.section = Section.codes; App.section-changed(); App.paste-image(); } }
+            MenuItem { title: @tr("Scan screen for a QR code"); enabled: root.free && App.can-scan-screen; activated => { App.section = Section.codes; App.section-changed(); App.scan-screen(); } }
+            MenuItem { title: @tr("Open QR code image…"); enabled: root.free; activated => { App.section = Section.codes; App.section-changed(); App.open-image(); } }
             MenuSeparator { }
-            MenuItem { title: "Browser integration…"; enabled: root.free; activated => { App.open-browser(); } }
+            MenuItem { title: @tr("Browser integration…"); enabled: root.free; activated => { App.open-browser(); } }
         }
         Menu {
-            title: "Help";
-            MenuItem { title: "About Authenticator"; enabled: root.unlocked; activated => { App.dialog = Dialog.about; } }
+            title: @tr("Help");
+            MenuItem { title: @tr("About Authenticator"); enabled: root.unlocked; activated => { App.dialog = Dialog.about; } }
         }
     }
 
@@ -2086,6 +2254,8 @@ export component AppWindow inherits Window {
     if App.dialog == Dialog.pair: PairDialog { }
     if App.dialog == Dialog.confirm-access: AccessDialog { }
     if App.dialog == Dialog.about: AboutDialog { }
+    if App.dialog == Dialog.backup: BackupDialog { }
+    if App.dialog == Dialog.check: CheckDialog { }
 
     if App.toast-visible: Rectangle {
         x: (parent.width - self.width) / 2;

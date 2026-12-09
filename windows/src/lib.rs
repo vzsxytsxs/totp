@@ -1,10 +1,13 @@
 //! Core logic of the Authenticator desktop app (no UI code here).
 
+pub mod autobackup;
 pub mod backup;
 pub mod base32;
 pub mod browser;
 pub mod crypto;
 pub mod csv;
+pub mod health;
+pub mod i18n;
 pub mod login;
 pub mod merge;
 pub mod migration;
@@ -39,6 +42,6 @@ pub fn parse_import_text(text: &str) -> Result<ImportResult, String> {
     } else if otp::strip_prefix_ci(text, "otpauth://").is_some() {
         Ok(ImportResult { accounts: vec![otp::parse_otpauth(text)?], ..Default::default() })
     } else {
-        Err("This QR code is not an authenticator code".into())
+        Err(tr!("This QR code is not an authenticator code"))
     }
 }

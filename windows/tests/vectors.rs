@@ -1,9 +1,9 @@
 //! Checks the shared test vectors in `docs/test-vectors` (also used by the
 //! Android test suite), so both apps stay compatible.
 
-use authenticator::login::Login;
+use authenticator::login::{Login, Password, match_score};
 use authenticator::otp::Account;
-use authenticator::{backup, migration, otp};
+use authenticator::{backup, health, migration, otp};
 use serde_json::Value;
 
 const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/test-vectors/");
@@ -72,5 +72,35 @@ fn backups_from_both_platforms() {
         assert_eq!(contents.logins, expected_logins, "{path}");
         assert_eq!(contents.invalid, 0);
         assert!(backup::open(&bytes, "wrong password").is_err());
+    }
+}
+
+#[test]
+fn matching_and_password_check() {
+    let json: Value = serde_json::from_str(&std::fs::read_to_string(format!("{DIR}logins.json")).unwrap()).unwrap();
+    for case in json["matching"].as_array().unwrap() {
+        let expected = case["score"].as_u64().map(|s| s as u8);
+        let got = match_score(case["login"].as_str().unwrap(), case["page"].as_str().unwrap());
+        assert_eq!(got, expected, "{case}");
+    }
+    let cases = json["health"].as_array().unwrap();
+    let logins: Vec<Login> = cases
+        .iter()
+        .map(|case| Login {
+            username: case["username"].as_str().unwrap().into(),
+            url: case["url"].as_str().unwrap().into(),
+            password: Password::new(case["password"].as_str().unwrap()),
+            ..Default::default()
+        })
+        .collect();
+    let found = health::analyze(&logins);
+    for (i, case) in cases.iter().enumerate() {
+        let expected: Vec<&str> = case["expect"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        let got: Vec<&str> = found
+            .iter()
+            .find(|(index, _)| *index == i)
+            .map(|(_, issues)| issues.iter().map(|issue| issue.code()).collect())
+            .unwrap_or_default();
+        assert_eq!(got, expected, "{case}");
     }
 }

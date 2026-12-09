@@ -4,6 +4,7 @@
 //! 1. Windows DPAPI: the file can only be decrypted by the same Windows user.
 //! 2. Argon2id(PIN) + AES-256-GCM: the PIN is required as well.
 
+use crate::tr;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -38,6 +39,10 @@ pub struct Settings {
     /// Ask in the app before giving a password to the browser extension.
     pub confirm_browser_access: bool,
     pub generator: GeneratorOptions,
+    /// Folder of the automatic backup; empty when it is off.
+    pub backup_folder: String,
+    /// Password of the automatic backup files.
+    pub backup_password: String,
 }
 
 impl Default for Settings {
@@ -49,6 +54,8 @@ impl Default for Settings {
             lock_on_session_lock: true,
             confirm_browser_access: false,
             generator: GeneratorOptions::default(),
+            backup_folder: String::new(),
+            backup_password: String::new(),
         }
     }
 }
@@ -97,9 +104,9 @@ pub enum VaultError {
 impl std::fmt::Display for VaultError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            VaultError::WrongPin => write!(f, "Wrong PIN"),
-            VaultError::Io(e) => write!(f, "Could not access the data file: {e}"),
-            VaultError::Corrupt(e) => write!(f, "The data file is damaged: {e}"),
+            VaultError::WrongPin => write!(f, "{}", tr!("Wrong PIN")),
+            VaultError::Io(e) => write!(f, "{}", tr!("Could not access the data file: {}", e)),
+            VaultError::Corrupt(e) => write!(f, "{}", tr!("The data file is damaged: {}", e)),
         }
     }
 }
@@ -145,7 +152,7 @@ impl Vault {
     pub fn unlock(path: &Path, pin: &str) -> Result<Vault, VaultError> {
         let raw = fs::read(path).map_err(|e| VaultError::Io(e.to_string()))?;
         let body =
-            raw.strip_prefix(MAGIC.as_slice()).ok_or_else(|| VaultError::Corrupt("unknown file header".into()))?;
+            raw.strip_prefix(MAGIC.as_slice()).ok_or_else(|| VaultError::Corrupt(tr!("unknown file header")))?;
         let envelope_json = platform::unprotect(body).map_err(VaultError::Corrupt)?;
         let envelope = Envelope::parse(FORMAT, &envelope_json).map_err(|e| VaultError::Corrupt(e.to_string()))?;
         let key = crypto::derive_key(pin, &envelope.salt, &envelope.params).map_err(VaultError::Corrupt)?;

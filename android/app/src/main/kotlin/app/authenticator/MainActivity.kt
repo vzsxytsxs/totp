@@ -1,9 +1,12 @@
 package app.authenticator
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -29,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import app.authenticator.ui.AuthenticatorTheme
+import app.authenticator.ui.BackupInfo
 import app.authenticator.ui.BackupPasswordDialog
 import app.authenticator.ui.BusyOverlay
 import app.authenticator.ui.EditDialog
@@ -40,6 +44,7 @@ import app.authenticator.ui.LockScreen
 import app.authenticator.ui.LoginField
 import app.authenticator.ui.LoginScreen
 import app.authenticator.ui.ManualEntryScreen
+import app.authenticator.ui.PasswordCheckScreen
 import app.authenticator.ui.ScannerScreen
 import app.authenticator.ui.SettingsScreen
 import app.authenticator.ui.VaultErrorScreen
@@ -48,6 +53,9 @@ import app.authenticator.core.Otp
 class MainActivity : FragmentActivity() {
     private val vm: AppViewModel by viewModels()
     private var authenticating = false
+
+    /** The automatic backup's password, while the user asked to see it. */
+    private var revealedBackupPassword by mutableStateOf<String?>(null)
 
     private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         vm.suppressLock = false
@@ -61,13 +69,19 @@ class MainActivity : FragmentActivity() {
         vm.suppressLock = false
         if (uri != null) vm.readBackup(uri)
     }
+    private val backupFolderLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        vm.suppressLock = false
+        val password = vm.pendingAutoBackupPassword
+        vm.pendingAutoBackupPassword = null
+        if (uri != null && password != null) vm.enableAutoBackup(uri, password)
+    }
     private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         vm.suppressLock = false
         if (granted) {
             vm.scanStatus = null
             vm.screen = Screen.Scanner
         } else {
-            vm.message("Camera access is needed to scan QR codes. You can also scan a screenshot instead.")
+            vm.message(t("Camera access is needed to scan QR codes. You can also scan a screenshot instead."))
         }
     }
 
@@ -145,7 +159,7 @@ class MainActivity : FragmentActivity() {
         )
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
-            .setSubtitle("Use your fingerprint, face or screen lock")
+            .setSubtitle(t("Use your fingerprint, face or screen lock"))
             .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
             .build()
         prompt.authenticate(info)
@@ -166,10 +180,10 @@ class MainActivity : FragmentActivity() {
         pickImageLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
-    private fun copy(text: String, what: String) {
+    private fun copy(text: String, done: String) {
         if (text.isEmpty()) return
         Clipboard.copy(this, text, vm.settings.clearClipboard)
-        if (!Clipboard.systemShowsConfirmation) vm.message("$what copied.")
+        if (!Clipboard.systemShowsConfirmation) vm.message(done)
     }
 
     private fun copyFromLogin(login: app.authenticator.core.Login, field: LoginField) {
@@ -178,7 +192,30 @@ class MainActivity : FragmentActivity() {
             LoginField.Password -> login.password
             LoginField.Otp -> vm.account(login.otp)?.codeAt(Otp.nowSeconds()) ?: ""
         }
-        copy(text, field.label)
+        copy(text, field.copied)
+    }
+
+    /** Opens the phone's screen where the autofill service is chosen. */
+    private fun openAutofillSettings() {
+        vm.suppressLock = true
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:$packageName")))
+        } catch (e: ActivityNotFoundException) {
+            vm.suppressLock = false
+            vm.message(t("Open the phone's settings, search for \"Autofill service\" and choose Authenticator."))
+        }
+    }
+
+    private fun chooseBackupFolder(password: String) {
+        vm.pendingAutoBackupPassword = password
+        vm.suppressLock = true
+        try {
+            backupFolderLauncher.launch(null)
+        } catch (e: ActivityNotFoundException) {
+            vm.suppressLock = false
+            vm.pendingAutoBackupPassword = null
+            vm.message(t("This phone has no folder chooser."))
+        }
     }
 
     private fun openBackupFile() {
@@ -201,7 +238,7 @@ class MainActivity : FragmentActivity() {
 
         val error = vm.vaultError
         when {
-            vm.locked -> LockScreen(snackbar, onUnlock = { authenticate("Unlock Authenticator") { vm.unlocked() } })
+            vm.locked -> LockScreen(snackbar, onUnlock = { authenticate(t("Unlock Authenticator")) { vm.unlocked() } })
             error != null -> VaultErrorScreen(error, onReset = vm::resetVault)
             !vm.loaded -> Box(Modifier.fillMaxSize())
             else -> Screens(snackbar, onEdit = { editing = it })
@@ -215,12 +252,17 @@ class MainActivity : FragmentActivity() {
                 onMove = { vm.move(entry.id, it) },
                 onShowQr = {
                     editing = null
-                    authenticate("Show QR code") { vm.showAccountQr(entry) }
+                    authenticate(t("Show QR code")) { vm.showAccountQr(entry) }
                 },
                 onDismiss = { editing = null },
             )
         }
-        LaunchedEffect(vm.locked) { if (vm.locked) editing = null }
+        LaunchedEffect(vm.locked) {
+            if (vm.locked) {
+                editing = null
+                revealedBackupPassword = null
+            }
+        }
         if (vm.pendingBackup != null && !vm.locked) {
             BackupPasswordDialog(onRestore = vm::restoreBackup, onDismiss = { vm.pendingBackup = null })
         }
@@ -235,6 +277,7 @@ class MainActivity : FragmentActivity() {
                 vm.screen = when (val current = vm.screen) {
                     is Screen.ExportQr -> if (current.single) Screen.Home else Screen.Export
                     Screen.ExportChoose -> Screen.Export
+                    is Screen.LoginEdit -> if (current.fromCheck) Screen.PasswordCheck else Screen.Home
                     else -> Screen.Home
                 }
             }
@@ -248,7 +291,7 @@ class MainActivity : FragmentActivity() {
                 linked = { vm.account(it.otp) },
                 lockAvailable = vm.lockActive,
                 snackbar = snackbar,
-                onCopy = { entry -> copy(entry.account.codeAt(Otp.nowSeconds()), "Code") },
+                onCopy = { entry -> copy(entry.account.codeAt(Otp.nowSeconds()), t("Code copied.")) },
                 onNextHotp = { vm.nextHotp(it.id) },
                 onEdit = onEdit,
                 onOpenLogin = { vm.screen = Screen.LoginEdit(it.id) },
@@ -259,6 +302,7 @@ class MainActivity : FragmentActivity() {
                 onManual = { vm.screen = Screen.Manual },
                 onRestore = ::openBackupFile,
                 onExport = vm::openExport,
+                onPasswordCheck = { vm.screen = Screen.PasswordCheck },
                 onSettings = { vm.screen = Screen.Settings },
                 onLock = vm::lock,
             )
@@ -298,9 +342,9 @@ class MainActivity : FragmentActivity() {
                 loginsTotal = vm.logins.size,
                 snackbar = snackbar,
                 onChoose = { vm.screen = Screen.ExportChoose },
-                onShowQr = { authenticate("Show export codes") { vm.showExportQr() } },
+                onShowQr = { authenticate(t("Show export codes")) { vm.showExportQr() } },
                 onSaveBackup = { password ->
-                    authenticate("Create backup") {
+                    authenticate(t("Create backup")) {
                         vm.pendingExportPassword = password
                         vm.suppressLock = true
                         createBackupLauncher.launch("authenticator-backup-${java.time.LocalDate.now()}.json")
@@ -321,7 +365,13 @@ class MainActivity : FragmentActivity() {
                 single = screen.single,
                 onDone = { vm.screen = if (screen.single) Screen.Home else Screen.Export },
             )
+            Screen.PasswordCheck -> PasswordCheckScreen(
+                logins = vm.logins,
+                onOpen = { vm.screen = Screen.LoginEdit(it.id, fromCheck = true) },
+                onBack = goHome,
+            )
             is Screen.LoginEdit -> key(screen.id) {
+                val leave: () -> Unit = { vm.screen = if (screen.fromCheck) Screen.PasswordCheck else Screen.Home }
                 val login = screen.id?.let(vm::login)
                 if (screen.id != null && login == null) {
                     // Deleted (or the vault was locked): nothing to show.
@@ -334,27 +384,36 @@ class MainActivity : FragmentActivity() {
                         onSave = { edited ->
                             vm.saveLogin(edited).also { error ->
                                 if (error == null) {
-                                    vm.screen = Screen.Home
-                                    vm.message("Password saved.")
+                                    leave()
+                                    vm.message(t("Password saved."))
                                 }
                             }
                         },
                         onDelete = {
-                            vm.screen = Screen.Home
+                            leave()
                             screen.id?.let(vm::deleteLogin)
                         },
-                        onCopy = { text, field -> copy(text, field.label) },
-                        onBack = { vm.screen = Screen.Home },
+                        onCopy = { text, field -> copy(text, field.copied) },
+                        onBack = leave,
                     )
                 }
             }
             Screen.Settings -> SettingsScreen(
                 settings = vm.settings,
                 lockAvailable = vm.canAuthenticate(),
+                backup = if (vm.autoBackupOn) BackupInfo(vm.settings.backupFolder, vm.backupStatus) else null,
+                revealedBackupPassword = revealedBackupPassword,
+                snackbar = snackbar,
+                onAutofillSettings = ::openAutofillSettings,
+                onBackupSetup = ::chooseBackupFolder,
+                onBackupNow = vm::backupNow,
+                onBackupOff = vm::disableAutoBackup,
+                onBackupReveal = { authenticate(t("Show backup password")) { revealedBackupPassword = vm.backupPassword } },
+                onBackupHide = { revealedBackupPassword = null },
                 onChange = { new ->
                     // Turning the lock off requires proving it is really you.
                     if (vm.settings.appLock && !new.appLock) {
-                        authenticate("Turn off app lock") { vm.updateSettings(new) }
+                        authenticate(t("Turn off app lock")) { vm.updateSettings(new) }
                     } else {
                         vm.updateSettings(new)
                     }

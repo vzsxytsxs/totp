@@ -18,23 +18,23 @@
       </div>
       <div id="list" class="hidden"></div>
       <form id="save" class="hidden" autocomplete="off">
-        <strong>Save this login in Authenticator</strong>
-        <label for="save-title">Title</label>
+        <strong data-t>Save this login in Authenticator</strong>
+        <label for="save-title" data-t>Title</label>
         <input id="save-title" maxlength="256" />
-        <label for="save-user">User name or email</label>
+        <label for="save-user" data-t>User name or email</label>
         <input id="save-user" maxlength="512" />
-        <label for="save-password">Password</label>
+        <label for="save-password" data-t>Password</label>
         <input id="save-password" type="password" maxlength="4096" />
         <div class="error" id="save-error"></div>
         <div class="actions">
-          <button type="submit" class="primary">Save</button>
-          <button type="button" id="save-cancel">Cancel</button>
+          <button type="submit" class="primary" data-t>Save</button>
+          <button type="button" id="save-cancel" data-t>Cancel</button>
         </div>
       </form>
     </main>
     <footer>
-      <button class="link" id="save-open">Save login from this page</button>
-      <button class="link" id="options">Settings</button>
+      <button class="link" id="save-open" data-t>Save login from this page</button>
+      <button class="link" id="options" data-t>Settings</button>
     </footer>
   </body>
 </html>

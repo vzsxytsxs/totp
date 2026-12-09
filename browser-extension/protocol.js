@@ -6,6 +6,8 @@
 // answer is encrypted with AES-256-GCM under a key only this extension and
 // the app know. Nothing here uses the network.
 
+import { rememberLang, t } from "./i18n.js";
+
 export const HOST = "app.authenticator.browser";
 
 const encoder = new TextEncoder();
@@ -215,6 +217,7 @@ export async function request(action, params = {}, wait = false) {
   if (reply.type !== "response") throw new AppError("bad-response");
   const answer = await open(key, pairing.client, reply.nonce, reply.data);
   if (answer.id !== id) throw new AppError("bad-response");
+  if (typeof answer.lang === "string") await rememberLang(answer.lang);
   if (answer.ok === false) throw new AppError(answer.error || "failed", answer.message);
   return answer;
 }
@@ -224,39 +227,39 @@ export function explain(error) {
   const code = error instanceof AppError ? error.code : "";
   switch (code) {
     case "host-missing":
-      return "The Authenticator app is not set up for browsers yet. In the app, open Tools → Browser integration and turn it on. Then restart the browser.";
+      return t("The Authenticator app is not set up for browsers yet. In the app, open Tools → Browser integration and turn it on. Then restart the browser.");
     case "host-forbidden":
-      return "The Authenticator app does not recognise this copy of the extension. Load the extension from the folder shown in the app (Tools → Browser integration).";
+      return t("The Authenticator app does not recognise this copy of the extension. Load the extension from the folder shown in the app (Tools → Browser integration).");
     case "disabled":
-      return "Browser integration is turned off in the Authenticator app (Tools → Browser integration).";
+      return t("Browser integration is turned off in the Authenticator app (Tools → Browser integration).");
     case "locked":
-      return "Authenticator is locked.";
+      return t("Authenticator is locked.");
     case "not-paired":
-      return "This browser is not connected to Authenticator yet.";
+      return t("This browser is not connected to Authenticator yet.");
     case "unknown-client":
-      return "Authenticator no longer knows this browser. Connect it again.";
+      return t("Authenticator no longer knows this browser. Connect it again.");
     case "denied":
-      return "The request was denied in Authenticator.";
+      return t("The request was denied in Authenticator.");
     case "timeout":
     case "cancelled":
-      return "Authenticator did not answer. Try again.";
+      return t("Authenticator did not answer. Try again.");
     case "app-not-found":
     case "app-not-running":
     case "app-unavailable":
     case "app-closed":
-      return "Could not reach the Authenticator app. Make sure it is installed and running.";
+      return t("Could not reach the Authenticator app. Make sure it is installed and running.");
     case "not-allowed":
-      return "That login is not saved for this website.";
+      return t("That login is not saved for this website.");
     case "not-found":
-      return "That login no longer exists in Authenticator.";
+      return t("That login no longer exists in Authenticator.");
     case "expired":
-      return "The request expired. Check the clock of this PC and try again.";
+      return t("The request expired. Check the clock of this PC and try again.");
     case "busy":
-      return "Authenticator is busy with another request. Try again.";
+      return t("Authenticator is busy with another request. Try again.");
     case "no-page":
-      return "This page cannot be filled in.";
+      return t("This page cannot be filled in.");
     default:
-      return `Something went wrong (${code || (error && error.message) || "unknown error"}).`;
+      return t("Something went wrong ({0}).", code || (error && error.message) || "unknown error");
   }
 }
 

@@ -22,8 +22,13 @@ import app.authenticator.core.OtpException
 import app.authenticator.core.OtpType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.security.SecureRandom
 
@@ -44,8 +49,11 @@ sealed interface Screen {
     data object ExportChoose : Screen
     data object Settings : Screen
 
-    /** Add ([id] null) or view and edit a saved login. */
-    data class LoginEdit(val id: String?) : Screen
+    /** Add ([id] null) or view and edit a saved login; [fromCheck] returns to the password check. */
+    data class LoginEdit(val id: String?, val fromCheck: Boolean = false) : Screen
+
+    /** Weak and reused passwords. */
+    data object PasswordCheck : Screen
 }
 
 /** Ids of the accounts and logins chosen for an export. */
@@ -63,6 +71,9 @@ sealed interface ScanOutcome {
 }
 
 const val MAX_BACKUP_BYTES = 20 * 1024 * 1024
+
+/** A change is written to the automatic backup this long after the last one. */
+private const val BACKUP_DELAY_MS = 5_000L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -95,6 +106,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Password typed for a backup being saved, waiting for the file location. */
     var pendingExportPassword: String? = null
 
+    /** Password of the automatic backup (kept in the vault); empty when it is off or the app is locked. */
+    var backupPassword by mutableStateOf("")
+        private set
+    var backupStatus by mutableStateOf(settingsStore.backupStatus)
+        private set
+
+    /** Password typed for the automatic backup, waiting for the folder. */
+    var pendingAutoBackupPassword: String? = null
+
     /** True while a system screen we opened (picker, prompt) covers the app. */
     var suppressLock = false
 
@@ -104,8 +124,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val seenBatches = mutableMapOf<Int, MutableSet<Int>>()
     private var backgroundedAt: Long? = null
     private var pendingLink: String? = null
+    private var backupJob: Job? = null
+    private var backupGeneration = 0
+    private val backupLock = Mutex()
 
     init {
+        Lang.code = settings.language
         if (settings.appLock && canAuthenticate()) locked = true else load()
     }
 
@@ -136,6 +160,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         screen = Screen.Home
         pendingBackup = null
         pendingExportPassword = null
+        pendingAutoBackupPassword = null
+        backupPassword = ""
         scanStatus = null
         seenBatches.clear()
     }
@@ -163,9 +189,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val fixed = Merge.ensureIds(data.accounts, data.logins)
                 entries = fixed.accounts.map { Entry(nextId++, it) }
                 logins = fixed.logins
+                backupPassword = data.backupPassword
+                settingsStore.hasLogins = fixed.logins.isNotEmpty()
                 vaultError = null
                 loaded = true
-                if (fixed.changed) save()
+                if (fixed.changed) save() else if (settingsStore.backupPending) scheduleBackup()
                 pendingLink?.let {
                     pendingLink = null
                     openLink(it)
@@ -182,6 +210,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             withContext(ioSerial) { store.destroy() }
             entries = emptyList()
             logins = emptyList()
+            settingsStore.hasLogins = false
+            if (settings.backupFolder.isNotEmpty()) disableAutoBackup()
             vaultError = null
             loaded = true
         }
@@ -190,6 +220,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun updateSettings(new: AppSettings) {
         settings = new
         settingsStore.save(new)
+        Lang.code = new.language
     }
 
     // ---------------------------------------------------------------- accounts
@@ -197,18 +228,106 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun save() {
         val snapshot = entries.map { it.account }
         val loginSnapshot = logins
+        val password = backupPassword
+        settingsStore.hasLogins = loginSnapshot.isNotEmpty()
         viewModelScope.launch {
             try {
-                withContext(ioSerial) { store.save(snapshot, loginSnapshot) }
+                withContext(ioSerial) { store.save(snapshot, loginSnapshot, password) }
             } catch (e: Exception) {
-                message("Could not save: ${e.message}")
+                message(t("Could not save: %s", e.message))
+            }
+        }
+        scheduleBackup()
+    }
+
+    // ---------------------------------------------------------------- automatic backup
+
+    val autoBackupOn: Boolean get() = settings.backupFolder.isNotEmpty() && backupPassword.isNotEmpty()
+
+    /**
+     * Writes an encrypted backup into the chosen folder a moment after the last
+     * change. Works on a copy of the lists, so it also finishes after a lock.
+     */
+    private fun scheduleBackup(delayMs: Long = BACKUP_DELAY_MS) {
+        val folder = settings.backupFolder
+        val password = backupPassword
+        if (folder.isEmpty() || password.isEmpty()) return
+        val accounts = entries.map { it.account }
+        val loginSnapshot = logins
+        // An empty list is never written over a good backup.
+        if (accounts.isEmpty() && loginSnapshot.isEmpty()) return
+        settingsStore.backupPending = true
+        val generation = ++backupGeneration
+        val app = getApplication<Application>()
+        backupJob?.cancel()
+        backupJob = viewModelScope.launch {
+            delay(delayMs)
+            // Once started, a backup is finished even if another change arrives meanwhile.
+            withContext(NonCancellable) {
+                val error = backupLock.withLock {
+                    runCatching {
+                        val contents = withContext(Dispatchers.Default) { Backup.create(accounts, password, logins = loginSnapshot) }
+                        withContext(Dispatchers.IO) { AutoBackup.write(app, Uri.parse(folder), contents) }
+                    }.exceptionOrNull()
+                }
+                if (settings.backupFolder != folder) return@withContext
+                if (error == null && generation == backupGeneration) settingsStore.backupPending = false
+                val failedBefore = backupStatus.error.isNotEmpty()
+                val status = BackupStatus(System.currentTimeMillis(), error?.let { it.message ?: it.toString() }.orEmpty())
+                settingsStore.backupStatus = status
+                backupStatus = status
+                if (error != null && !failedBefore) message(t("Automatic backup failed: %s", status.error))
             }
         }
     }
 
+    /** Turns the automatic backup on, into [folder] (from the system folder chooser). */
+    fun enableAutoBackup(folder: Uri, password: String) {
+        if (!loaded) return
+        val resolver = getApplication<Application>().contentResolver
+        try {
+            resolver.takePersistableUriPermission(folder, AutoBackup.ACCESS)
+        } catch (e: SecurityException) {
+            message(t("This folder cannot be used. Choose another one."))
+            return
+        }
+        releaseBackupFolder(except = folder.toString())
+        backupPassword = password
+        backupStatus = BackupStatus()
+        settingsStore.backupStatus = backupStatus
+        updateSettings(settings.copy(backupFolder = folder.toString()))
+        save()
+        backupNow()
+    }
+
+    fun backupNow() {
+        if (entries.isEmpty() && logins.isEmpty()) {
+            message(t("Nothing to back up yet."))
+            return
+        }
+        scheduleBackup(0)
+    }
+
+    fun disableAutoBackup() {
+        backupJob?.cancel()
+        releaseBackupFolder(except = null)
+        backupPassword = ""
+        settingsStore.backupPending = false
+        backupStatus = BackupStatus()
+        settingsStore.backupStatus = backupStatus
+        updateSettings(settings.copy(backupFolder = ""))
+        if (loaded) save()
+    }
+
+    private fun releaseBackupFolder(except: String?) {
+        val old = settings.backupFolder
+        if (old.isEmpty() || old == except) return
+        runCatching { getApplication<Application>().contentResolver.releasePersistableUriPermission(Uri.parse(old), AutoBackup.ACCESS) }
+    }
+
     /** Adds accounts (skipping duplicates) and returns a summary for the user. */
     fun addAccounts(accounts: List<Account>, skipped: List<String> = emptyList()): String {
-        if (!loaded) return "Unlock the app first."
+        if (!loaded) return t("Unlock the app first.")
         var added = 0
         var duplicates = 0
         val current = entries.toMutableList()
@@ -226,12 +345,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             save()
         }
         val summary = when {
-            added == 0 && duplicates == 0 -> "Nothing to add."
-            added == 0 -> if (duplicates == 1) "This account is already in the list." else "All $duplicates accounts are already in the list."
-            duplicates == 0 -> "Added ${plural(added, "account")}."
-            else -> "Added ${plural(added, "account")} ($duplicates already in the list)."
+            added == 0 && duplicates == 0 -> t("Nothing to add.")
+            added == 0 -> if (duplicates == 1) t("This account is already in the list.") else t("All %s accounts are already in the list.", duplicates)
+            duplicates == 0 -> count(added, "Added 1 account.", "Added %s accounts.")
+            else -> count(added, "Added 1 account.", "Added %s accounts.") + " " +
+                count(duplicates, "1 was already in the list.", "%s were already in the list.")
         }
-        return if (skipped.isEmpty()) summary else summary + skipped.joinToString("") { "\nSkipped $it" }
+        return if (skipped.isEmpty()) summary else summary + skipped.joinToString("") { "\n" + t("Skipped %s", tCore(it)) }
     }
 
     fun rename(id: Long, issuer: String, name: String) {
@@ -247,7 +367,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Logins that used this 2FA code keep their password but lose the link.
         logins = logins.map { if (it.otp == accountId) it.copy(otp = "") else it }
         save()
-        message("Account deleted.")
+        message(t("Account deleted."))
     }
 
     fun account(id: String): Account? = if (id.isEmpty()) null else entries.firstOrNull { it.account.id == id }?.account
@@ -258,7 +378,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Adds or updates a login; returns an error to show, or null when it was saved. */
     fun saveLogin(edited: Login): String? {
-        if (!loaded) return "Unlock the app first."
+        if (!loaded) return t("Unlock the app first.")
         val now = Otp.nowSeconds()
         var login = edited.copy(
             title = edited.title.trim(),
@@ -266,7 +386,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             url = edited.url.trim(),
             otp = if (account(edited.otp) != null) edited.otp else "",
         )
-        login.validationError()?.let { return it }
+        login.validationError()?.let { return tCore(it) }
         val existing = logins.indexOfFirst { it.id == login.id }
         if (existing >= 0) {
             login = login.copy(created = logins[existing].created, modified = now)
@@ -282,7 +402,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteLogin(id: String) {
         logins = logins.filterNot { it.id == id }
         save()
-        message("Password deleted.")
+        message(t("Password deleted."))
     }
 
     fun nextHotp(id: Long) {
@@ -307,7 +427,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val result = try {
             ImportParser.parse(text)
         } catch (e: OtpException) {
-            return ScanOutcome.Error(e.message ?: "Not an authenticator QR code")
+            return ScanOutcome.Error(e.message?.let(::tCore) ?: t("Not an authenticator QR code"))
         }
         val summary = addAccounts(result.accounts, result.skipped)
         val batch = result.batch
@@ -315,10 +435,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val seen = seenBatches.getOrPut(batch.id) { mutableSetOf() }
             seen.add(batch.index)
             if (seen.size < batch.size) {
-                return ScanOutcome.Continue("$summary\nGoogle Authenticator code ${seen.size} of ${batch.size} done. Scan the next one.")
+                return ScanOutcome.Continue(summary + "\n" + t("Google Authenticator code %s of %s done. Scan the next one.", seen.size, batch.size))
             }
             seenBatches.remove(batch.id)
-            return ScanOutcome.Done("$summary All ${batch.size} QR codes imported.")
+            return ScanOutcome.Done(summary + " " + t("All %s QR codes imported.", batch.size))
         }
         return ScanOutcome.Done(summary)
     }
@@ -334,16 +454,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun importImage(uri: Uri) {
         val resolver = getApplication<Application>().contentResolver
-        busy = "Looking for a QR code…"
+        busy = t("Looking for a QR code…")
         viewModelScope.launch {
             val texts = withContext(Dispatchers.Default) {
                 runCatching { QrCodes.decodeImage(resolver, uri) }
             }
             busy = null
-            texts.onFailure { message("Could not read the image: ${it.message}") }
+            texts.onFailure { message(t("Could not read the image: %s", it.message)) }
             val found = texts.getOrNull() ?: return@launch
             if (found.isEmpty()) {
-                message("No QR code found in this image. Make sure the whole code is visible.")
+                message(t("No QR code found in this image. Make sure the whole code is visible."))
                 return@launch
             }
             val outcomes = found.map(::importText)
@@ -361,18 +481,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching {
                     resolver.openInputStream(uri)?.use { input ->
                         val data = input.readNBytesCompat(MAX_BACKUP_BYTES + 1)
-                        require(data.size <= MAX_BACKUP_BYTES) { "This file is too large to be a backup." }
+                        require(data.size <= MAX_BACKUP_BYTES) { t("This file is too large to be a backup.") }
                         data
-                    } ?: error("Could not open the file.")
+                    } ?: error(t("Could not open the file."))
                 }
             }
-            bytes.onSuccess { pendingBackup = it }.onFailure { message(it.message ?: "Could not read the file.") }
+            bytes.onSuccess { pendingBackup = it }.onFailure { message(it.message?.let(::tCore) ?: t("Could not read the file.")) }
         }
     }
 
     fun restoreBackup(password: String) {
         val bytes = pendingBackup ?: return
-        busy = "Decrypting backup…"
+        busy = t("Decrypting backup…")
         viewModelScope.launch {
             val result = withContext(Dispatchers.Default) { runCatching { Backup.open(bytes, password) } }
             busy = null
@@ -380,19 +500,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 pendingBackup = null
                 if (!loaded) return@onSuccess
                 var text = if (restored.accounts.isEmpty() && restored.logins.isEmpty()) {
-                    "The backup is empty."
+                    t("The backup is empty.")
                 } else {
                     mergeIn(restored.accounts, restored.logins)
                 }
-                if (restored.invalidEntries > 0) text += "\nSkipped ${plural(restored.invalidEntries, "entry")} that could not be read."
+                if (restored.invalidEntries > 0) text += "\n" + count(restored.invalidEntries, "1 entry could not be read.", "%s entries could not be read.")
                 message(text)
                 screen = Screen.Home
             }.onFailure { e ->
                 if (e is Backup.BackupException && e.failure == Backup.Failure.WRONG_PASSWORD) {
-                    message("Wrong password for this backup.")
+                    message(t("Wrong password for this backup."))
                 } else {
                     pendingBackup = null
-                    message(e.message ?: "Could not restore the backup.")
+                    message(e.message?.let(::tCore) ?: t("Could not restore the backup."))
                 }
             }
         }
@@ -405,7 +525,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         entries = merged.accounts.map { account -> known[account.id]?.copy(account = account) ?: Entry(nextId++, account) }
         logins = merged.logins
         save()
-        return merged.report.summary()
+        return mergeSummary(merged.report)
     }
 
     // ---------------------------------------------------------------- export
@@ -425,7 +545,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val account = entries.firstOrNull { it.id == entry.id }?.account ?: return
         var note = account.displayTitle
         if (!Migration.exportable(account) || account.type == OtpType.HOTP) {
-            note += " · uses settings some apps (like Google Authenticator) may not support"
+            note += " · " + t("uses settings some apps (like Google Authenticator) may not support")
         }
         screen = Screen.ExportQr(listOf(account.toOtpAuth()), note, single = true)
     }
@@ -433,19 +553,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun showExportQr() {
         val all = selectedAccounts()
         if (all.isEmpty()) {
-            message("Choose at least one 2FA code to export.")
+            message(t("Choose at least one 2FA code to export."))
             return
         }
         val exportable = all.filter(Migration::exportable)
         if (exportable.isEmpty()) {
-            message("Google Authenticator only supports 30-second codes with 6 or 8 digits. Use an encrypted backup file instead.")
+            message(t("Google Authenticator only supports 30-second codes with 6 or 8 digits. Use an encrypted backup file instead."))
             return
         }
         val batchId = SecureRandom().nextInt() and 0x7fffffff
         val uris = Migration.encodeUris(exportable, batchId)
         val leftOut = all.size - exportable.size
-        var note = "${plural(exportable.size, "account")} in ${plural(uris.size, "QR code")}."
-        if (leftOut > 0) note += " ${plural(leftOut, "account")} left out (not supported by Google Authenticator) — use a backup file for those."
+        var note = t("%s in %s.", plural(exportable.size, "account", "accounts"), count(uris.size, "1 QR code", "%s QR codes"))
+        if (leftOut > 0) {
+            note += " " + count(
+                leftOut,
+                "1 account left out (not supported by Google Authenticator): use a backup file for it.",
+                "%s accounts left out (not supported by Google Authenticator): use a backup file for those.",
+            )
+        }
         screen = Screen.ExportQr(uris, note)
     }
 
@@ -455,31 +581,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val accounts = selectedAccounts()
         val chosenLogins = selectedLogins()
         val resolver = getApplication<Application>().contentResolver
-        busy = "Encrypting backup…"
+        busy = t("Encrypting backup…")
         viewModelScope.launch {
             val result = withContext(Dispatchers.Default) {
                 runCatching {
                     val contents = Backup.create(accounts, password, logins = chosenLogins)
                     withContext(Dispatchers.IO) {
                         resolver.openOutputStream(uri, "wt")?.use { it.write(contents.toByteArray(Charsets.UTF_8)) }
-                            ?: error("Could not open the file for writing.")
+                            ?: error(t("Could not open the file for writing."))
                     }
                 }
             }
             busy = null
             result.onSuccess {
-                val what = buildList {
-                    if (accounts.isNotEmpty()) add(plural(accounts.size, "2FA code"))
-                    if (chosenLogins.isNotEmpty()) add(plural(chosenLogins.size, "password"))
-                }
-                message("Backup of ${what.joinToString(" and ")} saved.")
+                val codes = count(accounts.size, "1 2FA code", "%s 2FA codes")
+                val passwords = plural(chosenLogins.size, "password", "passwords")
+                message(
+                    when {
+                        chosenLogins.isEmpty() -> t("Backup of %s saved.", codes)
+                        accounts.isEmpty() -> t("Backup of %s saved.", passwords)
+                        else -> t("Backup of %s and %s saved.", codes, passwords)
+                    },
+                )
             }
-                .onFailure { message("Could not save the backup: ${it.message}") }
+                .onFailure { message(t("Could not save the backup: %s", it.message)) }
         }
     }
 }
-
-fun plural(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"
 
 private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
     val out = java.io.ByteArrayOutputStream()

@@ -1,5 +1,9 @@
 fn main() {
-    let config = slint_build::CompilerConfiguration::new().with_style("fluent".into());
+    // The Portuguese texts are compiled into the program (lang/pt/LC_MESSAGES/authenticator.po).
+    let config = slint_build::CompilerConfiguration::new()
+        .with_style("fluent".into())
+        .with_bundled_translations("lang")
+        .with_default_translation_context(slint_build::DefaultTranslationContext::None);
     slint_build::compile_with_config("ui/app.slint", config).expect("Slint UI failed to compile");
 
     // Executable icon and version information on Windows.
@@ -14,4 +18,5 @@ fn main() {
         }
     }
     println!("cargo:rerun-if-changed=assets/icon.ico");
+    println!("cargo:rerun-if-changed=lang/pt/LC_MESSAGES/authenticator.po");
 }

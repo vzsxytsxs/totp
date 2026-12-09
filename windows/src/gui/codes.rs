@@ -27,10 +27,10 @@ pub fn titles(a: &Account) -> (String, String) {
 pub fn describe(a: &Account) -> String {
     match a.kind {
         OtpKind::Totp => {
-            format!("Time-based (TOTP) · {} · {} digits · new code every {} s", a.algorithm.name(), a.digits, a.period)
+            tr!("Time-based (TOTP) · {} · {} digits · new code every {} s", a.algorithm.name(), a.digits, a.period)
         }
         OtpKind::Hotp => {
-            format!("Counter-based (HOTP) · {} · {} digits · next counter {}", a.algorithm.name(), a.digits, a.counter)
+            tr!("Counter-based (HOTP) · {} · {} digits · next counter {}", a.algorithm.name(), a.digits, a.counter)
         }
     }
 }
@@ -135,14 +135,18 @@ pub fn import_accounts(ui: &AppWindow, accounts: Vec<Account>, messages: Vec<Str
         return;
     };
     let mut text = match (added, duplicates) {
-        (0, 0) => "Nothing to add.".to_string(),
-        (0, 1) => "This account is already in the list.".to_string(),
-        (0, d) => format!("All {d} accounts are already in the list."),
-        (n, 0) => format!("Added {}.", plural(n, "account")),
-        (n, d) => format!("Added {} ({d} already in the list).", plural(n, "account")),
+        (0, 0) => tr!("Nothing to add."),
+        (0, 1) => tr!("This account is already in the list."),
+        (0, d) => tr!("All {} accounts are already in the list.", d),
+        (n, 0) => count(n, "Added 1 account.", "Added {} accounts."),
+        (n, d) => format!(
+            "{} {}",
+            count(n, "Added 1 account.", "Added {} accounts."),
+            count(d, "1 was already in the list.", "{} were already in the list.")
+        ),
     };
     for message in &messages {
-        text.push_str(&format!("\nSkipped {message}"));
+        text.push_str(&format!("\n{}", tr!("Skipped {}", message)));
     }
     match batch {
         Some((index, size)) if index < size => {
@@ -151,8 +155,8 @@ pub fn import_accounts(ui: &AppWindow, accounts: Vec<Account>, messages: Vec<Str
                 ui,
                 false,
                 format!(
-                    "{text}\nThat was QR code {index} of {size} from Google Authenticator. Now add code {}.",
-                    index + 1
+                    "{text}\n{}",
+                    tr!("That was QR code {} of {} from Google Authenticator. Now add code {}.", index, size, index + 1)
                 ),
             );
         }
@@ -182,7 +186,7 @@ pub fn import_texts(ui: &AppWindow, texts: Vec<String>) {
         }
     }
     if combined.accounts.is_empty() && combined.messages.is_empty() {
-        report(ui, true, errors.into_iter().next().unwrap_or_else(|| "No QR code found.".into()));
+        report(ui, true, errors.into_iter().next().unwrap_or_else(|| tr!("No QR code found.")));
         return;
     }
     import_accounts(ui, combined.accounts, combined.messages, combined.batch);
@@ -202,7 +206,7 @@ fn decode_in_background(
             app(&ui).set_busy(false);
             match result {
                 Ok(texts) if texts.is_empty() => {
-                    report(&ui, true, "No QR code found. Make sure the whole QR code is visible and not cut off.")
+                    report(&ui, true, tr!("No QR code found. Make sure the whole QR code is visible and not cut off."))
                 }
                 Ok(texts) => import_texts(&ui, texts),
                 Err(e) => report(&ui, true, e),
@@ -214,7 +218,7 @@ fn decode_in_background(
 fn paste_image(ui: &AppWindow) {
     match with_state(clipboard_content) {
         Ok(ClipboardContent::Image(w, h, rgba)) => {
-            decode_in_background(ui, "Looking for a QR code…", move || Ok(qr::decode_rgba(w, h, &rgba)))
+            decode_in_background(ui, &tr!("Looking for a QR code…"), move || Ok(qr::decode_rgba(w, h, &rgba)))
         }
         Ok(ClipboardContent::Text(text)) if text.trim_start().to_ascii_lowercase().starts_with("otpauth") => {
             import_texts(ui, vec![text])
@@ -222,7 +226,7 @@ fn paste_image(ui: &AppWindow) {
         _ => report(
             ui,
             true,
-            "The clipboard has no picture of a QR code. Press Win+Shift+S, select the QR code, then press Ctrl+V here.",
+            tr!("The clipboard has no picture of a QR code. Press Win+Shift+S, select the QR code, then press Ctrl+V here."),
         ),
     }
 }
@@ -231,11 +235,11 @@ fn scan_screen(ui: &AppWindow) {
     let hidden_from_capture = with_state(|s| s.vault.as_ref().map(|v| v.settings.hide_from_capture).unwrap_or(true));
     let capture = || match platform::capture_screen() {
         Some(c) => Ok(qr::decode_rgba(c.width, c.height, &c.rgba)),
-        None => Err("Could not capture the screen.".to_string()),
+        None => Err(tr!("Could not capture the screen.")),
     };
     if hidden_from_capture {
         // Our window is invisible to captures, so it cannot cover the QR code.
-        decode_in_background(ui, "Scanning the screen…", capture);
+        decode_in_background(ui, &tr!("Scanning the screen…"), capture);
     } else {
         ui.window().set_minimized(true);
         let weak = ui.as_weak();
@@ -243,7 +247,7 @@ fn scan_screen(ui: &AppWindow) {
             let result = capture();
             if let Some(ui) = weak.upgrade() {
                 ui.window().set_minimized(false);
-                decode_in_background(&ui, "Scanning the screen…", move || result);
+                decode_in_background(&ui, &tr!("Scanning the screen…"), move || result);
             }
         });
     }
@@ -261,15 +265,15 @@ fn add_manual(
     number: &str,
 ) -> Result<(), String> {
     if issuer.trim().is_empty() && name.trim().is_empty() {
-        return Err("Enter the service or account name.".into());
+        return Err(tr!("Enter the service or account name."));
     }
     let secret = base32::decode(secret)?;
     let kind = if kind == 1 { OtpKind::Hotp } else { OtpKind::Totp };
     let Ok(number) = number.trim().parse::<u64>() else {
         return Err(if kind == OtpKind::Totp {
-            "The period must be a number of seconds.".into()
+            tr!("The period must be a number of seconds.")
         } else {
-            "The counter must be a number.".into()
+            tr!("The counter must be a number.")
         });
     };
     let account = Account {
@@ -300,11 +304,13 @@ fn open_editor(ui: &AppWindow, id: i32, confirm_delete: bool) {
         let users: Vec<String> =
             vault.logins.iter().filter(|l| l.otp == account.id).map(|l| l.display_title()).collect();
         if !users.is_empty() {
-            info.push_str(&format!(
-                "\nLinked to the saved {} {}.",
-                if users.len() == 1 { "login" } else { "logins" },
-                users.join(", ")
-            ));
+            let names = users.join(", ");
+            info.push('\n');
+            info.push_str(&if users.len() == 1 {
+                tr!("Linked to the saved login {}.", names)
+            } else {
+                tr!("Linked to the saved logins {}.", names)
+            });
         }
         a.set_edit_code_id(id);
         a.set_edit_issuer(account.issuer.as_str().into());
@@ -325,7 +331,7 @@ pub fn wire(ui: &AppWindow) {
             return;
         };
         let code = Zeroizing::new(vault.entries[index].code_at(otp::now_unix()));
-        copy_secret(&ui, s, code, "Code");
+        copy_secret(&ui, s, code, Copied::Code);
     }));
 
     callback!(ui, on_next_hotp, |ui, id| with_state(|s| {
@@ -372,7 +378,7 @@ pub fn wire(ui: &AppWindow) {
         });
         close_dialog(&ui);
         if deleted == Some(true) {
-            toast(&ui, false, "2FA code deleted.");
+            toast(&ui, false, tr!("2FA code deleted."));
         }
     });
 
@@ -381,7 +387,7 @@ pub fn wire(ui: &AppWindow) {
 
     callback!(ui, on_open_image, |ui| {
         if let Some(path) = dialogs::open_image(&ui) {
-            decode_in_background(&ui, "Looking for a QR code…", move || qr::decode_file(&path));
+            decode_in_background(&ui, &tr!("Looking for a QR code…"), move || qr::decode_file(&path));
         }
     });
 

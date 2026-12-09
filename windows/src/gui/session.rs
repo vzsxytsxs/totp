@@ -23,15 +23,28 @@ pub fn wrong_pin(s: &mut State) -> String {
     if s.failed_attempts >= FREE_ATTEMPTS {
         let secs = 30u64 << (s.failed_attempts - FREE_ATTEMPTS).min(5);
         s.locked_until = Some(Instant::now() + Duration::from_secs(secs));
-        format!("Wrong PIN. Too many attempts: wait {secs} s.")
+        tr!("Wrong PIN. Too many attempts: wait {} s.", secs)
     } else {
-        "Wrong PIN.".to_string()
+        tr!("Wrong PIN.")
+    }
+}
+
+/// The same, for the "Change PIN" form.
+fn wrong_current_pin(s: &mut State) -> String {
+    wrong_pin(s);
+    match s.locked_until {
+        Some(until) if s.failed_attempts >= FREE_ATTEMPTS => {
+            let secs = until.saturating_duration_since(Instant::now()).as_secs().max(1);
+            tr!("The current PIN is wrong. Too many attempts: wait {} s.", secs)
+        }
+        _ => tr!("The current PIN is wrong."),
     }
 }
 
 pub fn lock_now(ui: &AppWindow, s: &mut State) {
     let a = app(ui);
     clear_clipboard_if_ours(s);
+    autobackup::before_lock(ui, s);
     s.vault = None;
     s.code_ids.clear();
     s.login_ids.clear();
@@ -48,6 +61,8 @@ pub fn lock_now(ui: &AppWindow, s: &mut State) {
     a.set_revealed_password("".into());
     a.set_gen_result("".into());
     a.set_qr_images(ModelRc::default());
+    a.set_backup_password_shown("".into());
+    a.set_check_rows(ModelRc::default());
     logins::clear_editor(ui);
     a.set_confirm_delete(false);
     a.set_dialog(Dialog::None);
@@ -73,6 +88,7 @@ pub fn open_vault(ui: &AppWindow, s: &mut State, vault: Vault) {
     a.set_gen_similar(g.avoid_similar);
     a.set_status_right(auto_lock_text(settings.auto_lock_minutes).into());
     s.vault = Some(vault);
+    autobackup::after_unlock(s);
     s.filter.clear();
     s.last_activity = Instant::now();
     a.set_search("".into());
@@ -92,6 +108,12 @@ pub fn open_vault(ui: &AppWindow, s: &mut State, vault: Vault) {
     });
 }
 
+/// Switches the texts of the window and of the messages to a language ("en" or "pt").
+pub fn apply_language(code: &str) {
+    authenticator::i18n::set_language(code);
+    let _ = slint::select_bundled_translation(if code == authenticator::i18n::PORTUGUESE { "pt" } else { "" });
+}
+
 pub fn next_id(s: &mut State) -> i32 {
     s.next_id += 1;
     s.next_id
@@ -99,9 +121,9 @@ pub fn next_id(s: &mut State) -> i32 {
 
 fn auto_lock_text(minutes: u32) -> String {
     match minutes {
-        0 => "Auto-lock off".into(),
-        60 => "Locks after 1 hour without use".into(),
-        m => format!("Locks after {m} min without use"),
+        0 => tr!("Auto-lock off"),
+        60 => tr!("Locks after 1 hour without use"),
+        m => tr!("Locks after {} min without use", m),
     }
 }
 
@@ -135,15 +157,15 @@ pub fn wire(ui: &AppWindow) {
         let a = app(&ui);
         let pin = Zeroizing::new(pin.to_string());
         if pin.chars().count() < vault::MIN_PIN_LEN {
-            a.set_lock_error(format!("Use at least {} characters.", vault::MIN_PIN_LEN).into());
+            a.set_lock_error(tr!("Use at least {} characters.", vault::MIN_PIN_LEN).into());
             return;
         }
         if *pin != confirm.as_str() {
-            a.set_lock_error("The two entries do not match.".into());
+            a.set_lock_error(tr!("The two entries do not match.").into());
             return;
         }
         let path = with_state(|s| s.vault_path.clone());
-        set_busy(&ui, "Creating secure storage…");
+        set_busy(&ui, &tr!("Creating secure storage…"));
         let weak = ui.as_weak();
         std::thread::spawn(move || {
             let result = Vault::create(&path, &pin);
@@ -164,11 +186,11 @@ pub fn wire(ui: &AppWindow) {
             return;
         }
         if let Some(wait) = with_state(|s| pin_wait(s)) {
-            a.set_lock_error(format!("Too many wrong attempts. Try again in {wait} s.").into());
+            a.set_lock_error(tr!("Too many wrong attempts. Try again in {} s.", wait).into());
             return;
         }
         let path = with_state(|s| s.vault_path.clone());
-        set_busy(&ui, "Unlocking…");
+        set_busy(&ui, &tr!("Unlocking…"));
         let weak = ui.as_weak();
         std::thread::spawn(move || {
             let result = Vault::unlock(&path, &pin);
@@ -200,7 +222,7 @@ pub fn wire(ui: &AppWindow) {
                 a.set_lock_error("".into());
                 a.set_page(Page::Setup);
             }
-            Err(e) => a.set_lock_error(format!("Could not delete the data: {e}").into()),
+            Err(e) => a.set_lock_error(tr!("Could not delete the data: {}", e).into()),
         });
     });
 
@@ -247,7 +269,7 @@ pub fn wire(ui: &AppWindow) {
             s.prefs.close_to_tray = a.get_close_to_tray();
             save_prefs(&ui, s);
             if save(&ui, s) {
-                report(&ui, false, "Settings saved.");
+                report(&ui, false, tr!("Settings saved."));
             }
         });
     });
@@ -258,34 +280,48 @@ pub fn wire(ui: &AppWindow) {
                 &ui,
                 false,
                 if enabled {
-                    "Authenticator will start with Windows, locked, in the notification area."
+                    tr!("Authenticator will start with Windows, locked, in the notification area.")
                 } else {
-                    "Authenticator will no longer start with Windows."
+                    tr!("Authenticator will no longer start with Windows.")
                 },
             ),
             Err(e) => {
                 app(&ui).set_start_with_windows(platform::autostart_enabled());
-                report(&ui, true, format!("Could not change this: {e}"));
+                report(&ui, true, tr!("Could not change this: {}", e));
             }
         }
+    });
+
+    callback!(ui, on_language_changed, |ui, index| {
+        with_state(|s| {
+            s.prefs.language =
+                if index == 1 { authenticator::i18n::PORTUGUESE } else { authenticator::i18n::ENGLISH }.to_string();
+            apply_language(&s.prefs.language);
+            save_prefs(&ui, s);
+            // Texts made in Rust (lists, status bar) are written again in the new language.
+            if let Some(vault) = s.vault.as_ref() {
+                app(&ui).set_status_right(auto_lock_text(vault.settings.auto_lock_minutes).into());
+            }
+            refresh_all(&ui, s);
+        });
     });
 
     callback!(ui, on_change_pin, |ui, current, new_pin, confirm| {
         let current = Zeroizing::new(current.to_string());
         let new_pin = Zeroizing::new(new_pin.to_string());
         if new_pin.chars().count() < vault::MIN_PIN_LEN {
-            return report(&ui, true, format!("Use at least {} characters.", vault::MIN_PIN_LEN));
+            return report(&ui, true, tr!("Use at least {} characters.", vault::MIN_PIN_LEN));
         }
         if *new_pin != confirm.as_str() {
-            return report(&ui, true, "The new PIN entries do not match.");
+            return report(&ui, true, tr!("The new PIN entries do not match."));
         }
         if let Some(wait) = with_state(|s| pin_wait(s)) {
-            return report(&ui, true, format!("Too many wrong attempts. Try again in {wait} s."));
+            return report(&ui, true, tr!("Too many wrong attempts. Try again in {} s.", wait));
         }
         let Some(mut vault) = with_state(|s| s.vault.take()) else {
             return;
         };
-        set_busy(&ui, "Changing PIN…");
+        set_busy(&ui, &tr!("Changing PIN…"));
         let weak = ui.as_weak();
         std::thread::spawn(move || {
             let result = if vault.verify_pin(&current) {
@@ -300,10 +336,10 @@ pub fn wire(ui: &AppWindow) {
                     match result {
                         Ok(()) => {
                             s.failed_attempts = 0;
-                            report(&ui, false, "PIN changed.");
+                            report(&ui, false, tr!("PIN changed."));
                         }
                         Err(e) if e.is_empty() => {
-                            let message = wrong_pin(s).replace("Wrong PIN", "The current PIN is wrong");
+                            let message = wrong_current_pin(s);
                             report(&ui, true, message);
                         }
                         Err(e) => report(&ui, true, e),

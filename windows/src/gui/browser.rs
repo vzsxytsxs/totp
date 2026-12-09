@@ -155,9 +155,9 @@ fn handle(ui: &AppWindow, s: &mut State, envelope: Envelope, reply: Reply) -> bo
                 return false;
             }
             let hint = if envelope.kind == "pair" {
-                "A browser wants to connect to Authenticator. Unlock to see the request."
+                tr!("A browser wants to connect to Authenticator. Unlock to see the request.")
             } else {
-                "Your browser is asking for a login. Unlock to continue."
+                tr!("Your browser is asking for a login. Unlock to continue.")
             };
             app(ui).set_lock_hint(hint.into());
             s.browser.waiting.push(Waiting { envelope, reply, deadline: Instant::now() + WAIT_LIMIT });
@@ -365,7 +365,7 @@ fn answer_pair(ui: &AppWindow, allow: bool) {
             });
             if save(ui, s) {
                 p.reply.send(serde_json::to_vec(&json!({ "type": "paired" })).expect("serializable"));
-                toast(ui, false, format!("{} is connected.", p.name));
+                toast(ui, false, tr!("{} is connected.", p.name));
             } else {
                 p.reply.error("save-failed");
             }
@@ -406,6 +406,8 @@ fn respond(s: &State, client: &str, request_id: &str, reply: Reply, mut body: Va
         return;
     };
     body["id"] = json!(request_id);
+    // The extension shows its texts in the language of the app.
+    body["lang"] = json!(authenticator::i18n::language());
     let plain = Zeroizing::new(serde_json::to_vec(&body).expect("serializable"));
     let (nonce, data) = browser::seal(&key, client, Direction::Response, &plain);
     reply.send(serde_json::to_vec(&json!({ "type": "response", "nonce": nonce, "data": data })).expect("serializable"));
@@ -481,6 +483,7 @@ fn request(ui: &AppWindow, s: &mut State, envelope: Envelope, reply: Reply) -> b
             }
         }
         "save" => save_login(ui, s, &req),
+        "check" => check_login(s, &req),
         _ => failure("unknown-action"),
     };
     respond(s, &client, &req.id, reply, body);
@@ -503,22 +506,23 @@ fn logins_for(s: &State, url: &str) -> Value {
 }
 
 fn access_text(client: &str, login: &Login, url: &str, fields: &[String]) -> String {
-    let what: Vec<&str> = fields
+    let what: Vec<String> = fields
         .iter()
         .map(|f| match f.as_str() {
-            "username" => "user name",
-            "password" => "password",
-            _ => "2FA code",
+            "username" => tr!("the user name"),
+            "password" => tr!("the password"),
+            _ => tr!("the 2FA code"),
         })
         .collect();
     let what = match what.as_slice() {
-        [one] => one.to_string(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [one] => one.clone(),
+        [rest @ .., last] => tr!("{} and {}", rest.join(", "), last),
         [] => String::new(),
     };
     let host = Site::parse(url).map(|s| s.host).unwrap_or_default();
     let user = if login.username.is_empty() { String::new() } else { format!(" ({})", login.username) };
-    format!("{client} asks for the {what} of \"{}\"{user} to sign in on {host}.", login.display_title())
+    let title = format!("\"{}\"{user}", login.display_title());
+    tr!("{} asks for {} of {} to sign in on {}.", client, what, title, host)
 }
 
 /// The requested fields of a login, checked again against the page.
@@ -555,6 +559,19 @@ fn fill_values(ui: &AppWindow, s: &mut State, login_id: &str, url: &str, fields:
         codes::refresh(ui, s, None);
     }
     body
+}
+
+/// Is the login typed on a page already saved? Lets the extension offer to save it.
+fn check_login(s: &State, req: &Request) -> Value {
+    let Some(site) = Site::parse(&req.url).filter(|site| site.scheme == "https" || site.scheme == "http") else {
+        return failure("bad-url");
+    };
+    if req.password.is_empty() {
+        return failure("empty-password");
+    }
+    let vault = s.vault.as_ref().expect("unlocked");
+    let state = browser::saved_state(&vault.logins, &site.host, req.username.trim(), req.password.as_str());
+    json!({ "ok": true, "state": state })
 }
 
 fn save_login(ui: &AppWindow, s: &mut State, req: &Request) -> Value {
@@ -609,7 +626,7 @@ fn save_login(ui: &AppWindow, s: &mut State, req: &Request) -> Value {
         return failure("save-failed");
     }
     refresh_all(ui, s);
-    toast(ui, false, format!("Saved the password for \"{title}\" from the browser."));
+    toast(ui, false, tr!("Saved the password for \"{}\" from the browser.", title));
     json!({ "ok": true, "updated": updated })
 }
 
@@ -627,7 +644,7 @@ fn refresh_clients(ui: &AppWindow, s: &State) {
                 .map(|c| BrowserRow {
                     id: c.id.as_str().into(),
                     name: c.name.as_str().into(),
-                    detail: format!(
+                    detail: tr!(
                         "Connected {} · last used {}",
                         platform::local_date(c.created),
                         platform::local_date(c.last_used)
@@ -646,11 +663,11 @@ fn set_status(ui: &AppWindow, error: bool, text: impl Into<String>) {
     a.set_browser_status_error(error);
 }
 
-fn status_text(enabled: bool) -> &'static str {
+fn status_text(enabled: bool) -> String {
     if enabled {
-        "On. Browsers with the extension can ask for your logins while Authenticator is unlocked."
+        tr!("On. Browsers with the extension can ask for your logins while Authenticator is unlocked.")
     } else {
-        "Off. Browsers cannot reach Authenticator."
+        tr!("Off. Browsers cannot reach Authenticator.")
     }
 }
 
@@ -697,7 +714,7 @@ fn set_enabled(ui: &AppWindow, enabled: bool) {
     });
     app(ui).set_browser_enabled(enabled);
     if enabled {
-        set_status(ui, false, "Installing…");
+        set_status(ui, false, tr!("Installing…"));
         install_in_background(ui, true);
     } else {
         install::uninstall();
@@ -711,15 +728,15 @@ pub fn wire(ui: &AppWindow) {
     callback!(ui, on_browser_open_folder, |ui| {
         let folder = install::paths().extension;
         if !folder.exists() || !platform::open_external(folder.as_os_str()) {
-            report(&ui, true, "The folder is not there yet. Turn the integration off and on again.");
+            report(&ui, true, tr!("The folder is not there yet. Turn the integration off and on again."));
         }
     });
     callback!(ui, on_browser_copy_path, |ui| {
         let folder = install::paths().extension.display().to_string();
         let result = with_state(|s| clipboard(s).and_then(|cb| cb.set_text(folder).map_err(|e| e.to_string())));
         match result {
-            Ok(()) => report(&ui, false, "Folder path copied."),
-            Err(e) => report(&ui, true, format!("Could not copy: {e}")),
+            Ok(()) => report(&ui, false, tr!("Folder path copied.")),
+            Err(e) => report(&ui, true, tr!("Could not copy: {}", e)),
         }
     });
     callback!(ui, on_browser_remove, |ui, id| with_state(|s| {
@@ -727,7 +744,7 @@ pub fn wire(ui: &AppWindow) {
         let before = vault.browsers.len();
         vault.browsers.retain(|c| c.id != id.as_str());
         if vault.browsers.len() != before && save(&ui, s) {
-            report(&ui, false, "Disconnected. That browser must be connected again to fill in logins.");
+            report(&ui, false, tr!("Disconnected. That browser must be connected again to fill in logins."));
         }
         refresh_clients(&ui, s);
     }));

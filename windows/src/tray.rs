@@ -101,8 +101,8 @@ mod win {
         data
     }
 
-    fn tooltip() -> &'static str {
-        if LOCKED.load(Ordering::Relaxed) { "Authenticator (locked)" } else { "Authenticator (unlocked)" }
+    fn tooltip() -> String {
+        if LOCKED.load(Ordering::Relaxed) { crate::tr!("Authenticator (locked)") } else { crate::tr!("Authenticator (unlocked)") }
     }
 
     unsafe fn add_icon(hwnd: HWND) {
@@ -123,7 +123,7 @@ mod win {
             data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
             data.uCallbackMessage = WM_TRAY;
             data.hIcon = icon as _;
-            copy_into(&mut data.szTip, tooltip());
+            copy_into(&mut data.szTip, &tooltip());
             Shell_NotifyIconW(NIM_ADD, &data);
             data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
             Shell_NotifyIconW(NIM_SETVERSION, &data);
@@ -137,9 +137,9 @@ mod win {
             if menu.is_null() {
                 return;
             }
-            let open = wide("Open Authenticator");
-            let lock = wide("Lock");
-            let quit = wide("Quit");
+            let open = wide(&crate::tr!("Open Authenticator"));
+            let lock = wide(&crate::tr!("Lock"));
+            let quit = wide(&crate::tr!("Quit"));
             AppendMenuW(menu, MF_STRING, CMD_OPEN, open.as_ptr());
             let lock_flags = if LOCKED.load(Ordering::Relaxed) { MF_STRING | MF_GRAYED } else { MF_STRING };
             AppendMenuW(menu, lock_flags, CMD_LOCK, lock.as_ptr());
@@ -189,7 +189,7 @@ mod win {
                 WM_UPDATE => {
                     let mut data = icon_data(hwnd);
                     data.uFlags = NIF_TIP | NIF_SHOWTIP;
-                    copy_into(&mut data.szTip, tooltip());
+                    copy_into(&mut data.szTip, &tooltip());
                     Shell_NotifyIconW(NIM_MODIFY, &data);
                     0
                 }

@@ -4,6 +4,7 @@
 //! The envelope layout is documented in `docs/backup-format.md` and is
 //! implemented identically by the Android app.
 
+use crate::tr;
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::Engine;
@@ -32,7 +33,7 @@ impl KdfParams {
         let ok = (8 * 1024..=1024 * 1024).contains(&self.memory_kib)
             && (1..=16).contains(&self.iterations)
             && (1..=16).contains(&self.parallelism);
-        if ok { Ok(()) } else { Err(EnvelopeError::Unsupported("key derivation parameters".into())) }
+        if ok { Ok(()) } else { Err(EnvelopeError::Unsupported(tr!("key derivation parameters"))) }
     }
 }
 
@@ -50,12 +51,12 @@ pub enum EnvelopeError {
 impl std::fmt::Display for EnvelopeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            EnvelopeError::WrongFormat => write!(f, "This is not an Authenticator file"),
+            EnvelopeError::WrongFormat => write!(f, "{}", tr!("This is not an Authenticator file")),
             EnvelopeError::Unsupported(what) => {
-                write!(f, "Unsupported file ({what}). Update the app.")
+                write!(f, "{}", tr!("Unsupported file ({}). Update the app.", what))
             }
-            EnvelopeError::WrongPassword => write!(f, "Wrong password"),
-            EnvelopeError::Corrupt(why) => write!(f, "The file is damaged: {why}"),
+            EnvelopeError::WrongPassword => write!(f, "{}", tr!("Wrong password")),
+            EnvelopeError::Corrupt(why) => write!(f, "{}", tr!("The file is damaged: {}", why)),
         }
     }
 }
@@ -153,7 +154,7 @@ impl Envelope {
             return Err(EnvelopeError::WrongFormat);
         }
         if env.version != ENVELOPE_VERSION {
-            return Err(EnvelopeError::Unsupported(format!("version {}", env.version)));
+            return Err(EnvelopeError::Unsupported(tr!("version {}", env.version)));
         }
         if env.kdf.algorithm != "argon2id" {
             return Err(EnvelopeError::Unsupported(env.kdf.algorithm));
@@ -167,7 +168,7 @@ impl Envelope {
             parallelism: env.kdf.parallelism,
         };
         params.check()?;
-        let bad = |what: &str| EnvelopeError::Corrupt(format!("invalid {what}"));
+        let bad = |what: &str| EnvelopeError::Corrupt(tr!("invalid {}", what));
         let salt = B64.decode(&env.kdf.salt).map_err(|_| bad("salt"))?;
         if !(SALT_LEN..=64).contains(&salt.len()) {
             return Err(bad("salt"));

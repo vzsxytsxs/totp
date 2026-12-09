@@ -81,6 +81,7 @@ import app.authenticator.core.Login
 import app.authenticator.core.Otp
 import app.authenticator.core.OtpType
 import app.authenticator.core.PasswordGenerator
+import app.authenticator.t
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -88,10 +89,18 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /** What to copy from a saved login. */
-enum class LoginField(val label: String) {
-    Username("User name"),
-    Password("Password"),
-    Otp("2FA code"),
+enum class LoginField {
+    Username,
+    Password,
+    Otp;
+
+    /** The message shown after copying this field. */
+    val copied: String
+        get() = when (this) {
+            Username -> t("User name copied.")
+            Password -> t("Password copied.")
+            Otp -> t("2FA code copied.")
+        }
 }
 
 private val avatarColors = listOf(
@@ -164,21 +173,21 @@ fun PasswordList(
                     }
                 }
                 IconButton(onClick = { onCopy(login, LoginField.Password) }, enabled = login.password.isNotEmpty()) {
-                    Icon(AppIcons.Copy, contentDescription = "Copy password")
+                    Icon(AppIcons.Copy, contentDescription = t("Copy password"))
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = t("More")) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (login.username.isNotEmpty()) {
-                            DropdownMenuItem(text = { Text("Copy user name") }, onClick = { menu = false; onCopy(login, LoginField.Username) })
+                            DropdownMenuItem(text = { Text(t("Copy user name")) }, onClick = { menu = false; onCopy(login, LoginField.Username) })
                         }
                         if (login.password.isNotEmpty()) {
-                            DropdownMenuItem(text = { Text("Copy password") }, onClick = { menu = false; onCopy(login, LoginField.Password) })
+                            DropdownMenuItem(text = { Text(t("Copy password")) }, onClick = { menu = false; onCopy(login, LoginField.Password) })
                         }
                         if (account != null) {
-                            DropdownMenuItem(text = { Text("Copy 2FA code") }, onClick = { menu = false; onCopy(login, LoginField.Otp) })
+                            DropdownMenuItem(text = { Text(t("Copy 2FA code")) }, onClick = { menu = false; onCopy(login, LoginField.Otp) })
                         }
-                        DropdownMenuItem(text = { Text("Open / edit") }, onClick = { menu = false; onOpen(login) })
+                        DropdownMenuItem(text = { Text(t("Open / edit")) }, onClick = { menu = false; onOpen(login) })
                     }
                 }
             }
@@ -186,7 +195,7 @@ fun PasswordList(
         }
         item {
             Text(
-                "Tap to open · copy button copies the password",
+                t("Tap to open · copy button copies the password"),
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodySmall,
@@ -205,15 +214,15 @@ fun PasswordsEmptyState(modifier: Modifier, onAdd: () -> Unit) {
     ) {
         Icon(AppIcons.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(64.dp))
         Spacer(Modifier.size(16.dp))
-        Text("No passwords yet", style = MaterialTheme.typography.titleLarge)
+        Text(t("No passwords yet"), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.size(8.dp))
         Text(
-            "Save the logins of your websites here, or bring them from the Windows app with a backup file (menu → Restore backup file).",
+            t("Save the logins of your websites here, or bring them from the Windows app with a backup file (menu → Restore backup file)."),
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.size(24.dp))
-        Button(onClick = onAdd) { Text("Add password") }
+        Button(onClick = onAdd) { Text(t("Add password")) }
     }
 }
 
@@ -223,9 +232,9 @@ private fun formatDate(seconds: Long): String =
 
 /** Opening a website in the browser; adds https:// when the address has no scheme. */
 private fun websiteUri(url: String): String? {
-    val t = url.trim()
-    if (t.isEmpty() || t.any { it.isWhitespace() }) return null
-    val withScheme = if (t.contains("://")) t else "https://$t"
+    val address = url.trim()
+    if (address.isEmpty() || address.any { it.isWhitespace() }) return null
+    val withScheme = if (address.contains("://")) address else "https://$address"
     return withScheme.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
 }
 
@@ -277,18 +286,18 @@ fun LoginScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (login == null) "New password" else "Password", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                title = { Text(if (login == null) t("New password") else t("Password"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { IconButton(onClick = leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Back")) } },
                 actions = {
                     IconButton(onClick = { error = onSave(edited) }, enabled = login == null || changed) {
-                        Icon(Icons.Default.Check, contentDescription = "Save")
+                        Icon(Icons.Default.Check, contentDescription = t("Save"))
                     }
                     if (login != null) {
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = t("More")) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("Delete password…", color = MaterialTheme.colorScheme.error) },
+                                    text = { Text(t("Delete password…"), color = MaterialTheme.colorScheme.error) },
                                     onClick = { menu = false; confirmDelete = true },
                                 )
                             }
@@ -310,8 +319,8 @@ fun LoginScreen(
             OutlinedTextField(
                 title,
                 { title = it },
-                label = { Text("Title") },
-                placeholder = { Text(Login(url = url).displayTitle.ifEmpty { "For example: GitHub" }) },
+                label = { Text(t("Title")) },
+                placeholder = { Text(Login(url = url).displayTitle.ifEmpty { t("For example: GitHub") }) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
@@ -319,7 +328,7 @@ fun LoginScreen(
             OutlinedTextField(
                 url,
                 { url = it },
-                label = { Text("Website") },
+                label = { Text(t("Website")) },
                 placeholder = { Text("https://example.com") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -327,7 +336,7 @@ fun LoginScreen(
                     val uri = websiteUri(url)
                     if (uri != null) {
                         IconButton(onClick = { runCatching { uriHandler.openUri(uri) } }) {
-                            Icon(AppIcons.OpenInNew, contentDescription = "Open website")
+                            Icon(AppIcons.OpenInNew, contentDescription = t("Open website"))
                         }
                     }
                 },
@@ -336,13 +345,13 @@ fun LoginScreen(
             OutlinedTextField(
                 username,
                 { username = it },
-                label = { Text("User name or email") },
+                label = { Text(t("User name or email")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 trailingIcon = {
                     if (username.isNotEmpty()) {
                         IconButton(onClick = { onCopy(username, LoginField.Username) }) {
-                            Icon(AppIcons.Copy, contentDescription = "Copy user name")
+                            Icon(AppIcons.Copy, contentDescription = t("Copy user name"))
                         }
                     }
                 },
@@ -351,7 +360,7 @@ fun LoginScreen(
             OutlinedTextField(
                 password,
                 { password = it },
-                label = { Text("Password") },
+                label = { Text(t("Password")) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
                 visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
@@ -361,12 +370,12 @@ fun LoginScreen(
                         IconButton(onClick = { reveal = !reveal }) {
                             Icon(
                                 if (reveal) AppIcons.VisibilityOff else AppIcons.Visibility,
-                                contentDescription = if (reveal) "Hide password" else "Show password",
+                                contentDescription = if (reveal) t("Hide password") else t("Show password"),
                             )
                         }
                         if (password.isNotEmpty()) {
                             IconButton(onClick = { onCopy(password, LoginField.Password) }) {
-                                Icon(AppIcons.Copy, contentDescription = "Copy password")
+                                Icon(AppIcons.Copy, contentDescription = t("Copy password"))
                             }
                         }
                     }
@@ -376,7 +385,7 @@ fun LoginScreen(
             TextButton(onClick = { generator = true }) {
                 Icon(AppIcons.Dice, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
-                Text("Generate a password")
+                Text(t("Generate a password"))
             }
 
             LinkedCode(
@@ -388,7 +397,7 @@ fun LoginScreen(
             OutlinedTextField(
                 notes,
                 { notes = it },
-                label = { Text("Notes") },
+                label = { Text(t("Notes")) },
                 minLines = 3,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
@@ -396,7 +405,7 @@ fun LoginScreen(
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (login != null && login.modified > 0) {
                 Text(
-                    "Changed ${formatDate(login.modified)} · added ${formatDate(login.created)}",
+                    t("Changed %s · added %s", formatDate(login.modified), formatDate(login.created)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -405,7 +414,7 @@ fun LoginScreen(
                 onClick = { error = onSave(edited) },
                 enabled = login == null || changed,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save") }
+            ) { Text(t("Save")) }
         }
     }
 
@@ -428,21 +437,21 @@ fun LoginScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete password?") },
-            text = { Text("\"${original.displayTitle}\" will be removed from this phone. Its 2FA code (if any) is kept.") },
+            title = { Text(t("Delete password?")) },
+            text = { Text(t("\"%s\" will be removed from this phone. Its 2FA code (if any) is kept.", original.displayTitle)) },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(t("Delete"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(t("Cancel")) } },
         )
     }
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard changes?") },
-            text = { Text("The changes you made to this password are not saved.") },
-            confirmButton = { TextButton(onClick = { confirmDiscard = false; onBack() }) { Text("Discard") } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
+            title = { Text(t("Discard changes?")) },
+            text = { Text(t("The changes you made to this password are not saved.")) },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; onBack() }) { Text(t("Discard")) } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(t("Keep editing")) } },
         )
     }
 }
@@ -467,9 +476,9 @@ private fun LinkedCode(account: Account?, onChoose: () -> Unit, onCopy: (String)
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("2FA code", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("2FA code"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (account == null) {
-                    Text("None · tap to link one of your codes", style = MaterialTheme.typography.bodyMedium)
+                    Text(t("None · tap to link one of your codes"), style = MaterialTheme.typography.bodyMedium)
                 } else {
                     val totp = account.type == OtpType.TOTP
                     val window = if (totp) now / account.period.coerceAtLeast(1) else account.counter
@@ -496,7 +505,7 @@ private fun LinkedCode(account: Account?, onChoose: () -> Unit, onCopy: (String)
             }
             if (account != null) {
                 IconButton(onClick = { onCopy(account.codeAt(Otp.nowSeconds())) }) {
-                    Icon(AppIcons.Copy, contentDescription = "Copy 2FA code")
+                    Icon(AppIcons.Copy, contentDescription = t("Copy 2FA code"))
                 }
             }
         }
@@ -507,10 +516,10 @@ private fun LinkedCode(account: Account?, onChoose: () -> Unit, onCopy: (String)
 private fun AccountPickerDialog(entries: List<Entry>, selected: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("2FA code for this login") },
+        title = { Text(t("2FA code for this login")) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                PickRow("None", "", selected == "") { onPick("") }
+                PickRow(t("None"), "", selected == "") { onPick("") }
                 entries.forEach { entry ->
                     val account = entry.account
                     val title = account.issuer.ifEmpty { account.displayTitle }
@@ -520,7 +529,7 @@ private fun AccountPickerDialog(entries: List<Entry>, selected: String, onPick: 
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }
 
@@ -555,33 +564,33 @@ private fun GeneratorDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Generate a password") },
+        title = { Text(t("Generate a password")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(value, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
                         IconButton(onClick = { value = PasswordGenerator.generate(options) }) {
-                            Icon(AppIcons.Dice, contentDescription = "Another password")
+                            Icon(AppIcons.Dice, contentDescription = t("Another password"))
                         }
                     }
                 }
                 Spacer(Modifier.size(4.dp))
-                Text("Length: ${options.length}", style = MaterialTheme.typography.labelLarge)
+                Text(t("Length: %s", options.length), style = MaterialTheme.typography.labelLarge)
                 Slider(
                     value = options.length.toFloat(),
                     onValueChange = { if (it.toInt() != options.length) update(options.copy(length = it.toInt())) },
                     valueRange = 8f..64f,
                 )
-                GeneratorOption("Capital letters (A-Z)", options.uppercase) { update(options.copy(uppercase = it)) }
-                GeneratorOption("Small letters (a-z)", options.lowercase) { update(options.copy(lowercase = it)) }
-                GeneratorOption("Digits (0-9)", options.digits) { update(options.copy(digits = it)) }
-                GeneratorOption("Symbols (!@#…)", options.symbols) { update(options.copy(symbols = it)) }
-                GeneratorOption("Avoid look-alikes (I l 1 O 0)", options.avoidSimilar) { update(options.copy(avoidSimilar = it)) }
+                GeneratorOption(t("Capital letters (A-Z)"), options.uppercase) { update(options.copy(uppercase = it)) }
+                GeneratorOption(t("Small letters (a-z)"), options.lowercase) { update(options.copy(lowercase = it)) }
+                GeneratorOption(t("Digits (0-9)"), options.digits) { update(options.copy(digits = it)) }
+                GeneratorOption(t("Symbols (!@#…)"), options.symbols) { update(options.copy(symbols = it)) }
+                GeneratorOption(t("Avoid look-alikes (I l 1 O 0)"), options.avoidSimilar) { update(options.copy(avoidSimilar = it)) }
             }
         },
-        confirmButton = { TextButton(onClick = { onUse(value) }) { Text("Use this password") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onUse(value) }) { Text(t("Use this password")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
     )
 }
 
@@ -610,16 +619,16 @@ fun ExportChooseScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Choose what to export") },
-                navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
-                actions = { TextButton(onClick = onDone) { Text("Done") } },
+                title = { Text(t("Choose what to export")) },
+                navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Back")) } },
+                actions = { TextButton(onClick = onDone) { Text(t("Done")) } },
             )
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             item {
                 SectionHeader(
-                    "2FA codes (${selection.accounts.size} of ${entries.size})",
+                    t("2FA codes (%s of %s)", selection.accounts.size, entries.size),
                     onAll = { onChange(selection.copy(accounts = entries.map { it.account.id }.toSet())) },
                     onNone = { onChange(selection.copy(accounts = emptySet())) },
                 )
@@ -638,7 +647,7 @@ fun ExportChooseScreen(
             if (logins.isNotEmpty()) {
                 item {
                     SectionHeader(
-                        "Passwords (${selection.logins.size} of ${logins.size}) · backup file only",
+                        t("Passwords (%s of %s) · backup file only", selection.logins.size, logins.size),
                         onAll = { onChange(selection.copy(logins = logins.map { it.id }.toSet())) },
                         onNone = { onChange(selection.copy(logins = emptySet())) },
                     )
@@ -658,8 +667,8 @@ fun ExportChooseScreen(
 private fun SectionHeader(title: String, onAll: () -> Unit, onNone: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-        TextButton(onClick = onAll) { Text("All") }
-        TextButton(onClick = onNone) { Text("None") }
+        TextButton(onClick = onAll) { Text(t("All")) }
+        TextButton(onClick = onNone) { Text(t("None")) }
     }
 }
 

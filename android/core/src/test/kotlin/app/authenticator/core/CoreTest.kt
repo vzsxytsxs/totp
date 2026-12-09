@@ -204,6 +204,87 @@ class CoreTest {
     }
 
     @Test
+    fun matchingAndPasswordCheckVectors() {
+        val dir = File(System.getProperty("vectors.dir") ?: "../../docs/test-vectors")
+        val json = JSONObject(File(dir, "logins.json").readText())
+        val matching = json.getJSONArray("matching")
+        for (i in 0 until matching.length()) {
+            val case = matching.getJSONObject(i)
+            val expected = if (case.isNull("score")) null else case.getInt("score")
+            assertEquals(expected, Site.matchScore(case.getString("login"), case.getString("page")), case.toString())
+        }
+        val health = json.getJSONArray("health")
+        val cases = (0 until health.length()).map { health.getJSONObject(it) }
+        val logins = cases.mapIndexed { i, case ->
+            Login(id = "$i", username = case.getString("username"), url = case.getString("url"), password = case.getString("password"))
+        }
+        val found = PasswordHealth.analyze(logins).associate { it.login.id to it.issues.map { issue -> issue.code } }
+        cases.forEachIndexed { i, case ->
+            val expected = case.getJSONArray("expect").let { a -> (0 until a.length()).map(a::getString) }
+            assertEquals(expected, found["$i"] ?: emptyList(), case.toString())
+        }
+    }
+
+    @Test
+    fun autofillFields() {
+        fun web(type: String, name: String = "", autocomplete: String = "") =
+            FieldInfo(htmlType = type, name = name, htmlAutocomplete = autocomplete)
+        // Usual web sign-in form.
+        assertEquals(
+            FieldChoice(username = 1, password = 2),
+            AutofillLogic.choose(listOf(web("search", "q"), web("email", "login"), web("password", "pass"), web("checkbox", "remember").copy(text = false))),
+        )
+        // App with hints.
+        assertEquals(
+            FieldChoice(username = 0, password = 1),
+            AutofillLogic.choose(listOf(FieldInfo(hints = listOf("username")), FieldInfo(hints = listOf("password")))),
+        )
+        // App without labels: the text field right above the password.
+        assertEquals(
+            FieldChoice(username = 0, password = 1),
+            AutofillLogic.choose(listOf(FieldInfo(name = "field1"), FieldInfo(passwordInput = true))),
+        )
+        // Not a search box.
+        assertEquals(
+            FieldChoice(password = 1),
+            AutofillLogic.choose(listOf(FieldInfo(name = "search_box"), FieldInfo(passwordInput = true))),
+        )
+        // Sign-up and change-password forms are left alone (except the current password).
+        assertTrue(AutofillLogic.choose(listOf(web("email", "email"), web("password", "p1"), web("password", "p2"))).isEmpty)
+        assertTrue(AutofillLogic.choose(listOf(web("text", "user"), web("password", "p", "new-password"))).isEmpty)
+        assertEquals(
+            FieldChoice(password = 0),
+            AutofillLogic.choose(listOf(web("password", "old", "current-password"), web("password", "n1", "new-password"), web("password", "n2", "new-password"))),
+        )
+        // User name first, password on the next page.
+        assertEquals(FieldChoice(username = 0), AutofillLogic.choose(listOf(web("email", "identifier", "username"))))
+        assertEquals(FieldChoice(username = 0), AutofillLogic.choose(listOf(web("text", "login_field"))))
+        // A newsletter box is not a login.
+        assertTrue(AutofillLogic.choose(listOf(web("email", "newsletter"))).isEmpty)
+        // 2FA code page.
+        assertEquals(FieldChoice(otp = 0), AutofillLogic.choose(listOf(web("text", "code", "one-time-code"))))
+        assertEquals(FieldChoice(otp = 0), AutofillLogic.choose(listOf(FieldInfo(name = "otpInput"))))
+        assertEquals(FieldChoice(otp = 1), AutofillLogic.choose(listOf(web("text", "coupon"), FieldInfo(hints = listOf("smsOTPCode")))))
+        assertTrue(AutofillLogic.choose(listOf(web("text", "first_name"), web("text", "city"))).isEmpty)
+
+        assertEquals("github", AutofillLogic.siteName("https://www.github.com/login"))
+        assertEquals("nubank", AutofillLogic.siteName("app.nubank.com.br"))
+        assertEquals("", AutofillLogic.siteName("192.168.0.1"))
+        val github = Login(id = "1", url = "github.com", username = "me")
+        val google = Login(id = "2", url = "https://accounts.google.com", username = "me")
+        val bank = Login(id = "3", url = "nubank.com.br")
+        val all = listOf(github, google, bank)
+        assertEquals(listOf(github), AutofillLogic.suggestions(all, "com.github.android", "", ""))
+        assertEquals(listOf(bank), AutofillLogic.suggestions(all, "com.nu.nubank", "", ""))
+        assertEquals(emptyList(), AutofillLogic.suggestions(all, "com.evil.githubx", "", ""))
+        assertEquals(emptyList(), AutofillLogic.suggestions(listOf(Login(id = "4", url = "app.com")), "com.some.app", "", ""))
+        // In a browser the website decides, never the browser's own name.
+        assertEquals(listOf(google), AutofillLogic.suggestions(all, "com.android.chrome", "accounts.google.com", "https"))
+        assertEquals(emptyList(), AutofillLogic.suggestions(all, "com.android.chrome", "github.com.evil.net", "https"))
+        assertEquals(emptyList(), AutofillLogic.suggestions(all, "com.android.chrome", "github.com", "http"))
+    }
+
+    @Test
     fun mergeRules() {
         val a1 = OtpAuth.parse("otpauth://totp/GitHub:me?secret=JBSWY3DPEHPK3PXP").copy(id = "a1")
         val existingLogin = Login("l1", url = "github.com", username = "me", password = "old", otp = "a1", created = 1, modified = 100)
@@ -254,5 +335,19 @@ class CoreTest {
         assertTrue(digits.all { it.isDigit() })
         assertEquals(PasswordGenerator.MIN_LENGTH, PasswordGenerator.generate(GeneratorOptions(length = 1)).length)
         assertTrue(PasswordGenerator.generate(GeneratorOptions(length = 128, avoidSimilar = true)).none { it in "Il1O0o" })
+    }
+
+    @Test
+    fun autoBackupRotation() {
+        assertEquals("authenticator-auto-backup-2026-03-09.json", AutoBackupFiles.name("2026-03-09"))
+        assertTrue(AutoBackupFiles.isName("authenticator-auto-backup-2026-03-09.json"))
+        assertFalse(AutoBackupFiles.isName("authenticator-backup-2026-03-09.json"))
+        assertFalse(AutoBackupFiles.isName("authenticator-auto-backup-2026-03-09 (1).json"))
+        val names = (1..9).map { AutoBackupFiles.name("2026-03-0$it") } + listOf("notes.txt", "authenticator-backup-2020-01-01.json")
+        assertEquals(
+            listOf("authenticator-auto-backup-2026-03-02.json", "authenticator-auto-backup-2026-03-01.json"),
+            AutoBackupFiles.expired(names.shuffled()),
+        )
+        assertEquals(emptyList<String>(), AutoBackupFiles.expired(names.take(7)))
     }
 }

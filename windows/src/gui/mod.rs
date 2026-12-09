@@ -3,11 +3,14 @@
 //! The UI itself is in `ui/app.slint`; everything it shows comes from the
 //! `App` global. Each submodule handles one area of the window.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use authenticator::i18n;
+pub use authenticator::i18n::{count, plural};
+pub use authenticator::tr;
 use authenticator::otp;
 use authenticator::platform;
 use authenticator::prefs::Prefs;
@@ -31,7 +34,9 @@ macro_rules! callback {
     }};
 }
 
+mod autobackup;
 mod browser;
+mod check;
 mod codes;
 mod logins;
 mod session;
@@ -47,6 +52,7 @@ pub const CLIPBOARD_SECONDS: [u32; 4] = [15, 30, 60, 0];
 pub enum Pending {
     Export,
     CodeQr(i32),
+    BackupPassword,
 }
 
 pub struct State {
@@ -85,6 +91,13 @@ pub struct State {
     pub tray: bool,
     pub window_visible: bool,
     pub browser: browser::Browser,
+    /// When the automatic backup is to be written (a few seconds after the last change).
+    pub backup_due: Cell<Option<Instant>>,
+    pub backup_running: bool,
+    /// What the last backup written in this session contained.
+    pub backup_done: Option<u64>,
+    /// Folder picked in the backup dialog, before the backup is turned on.
+    pub backup_choice: String,
 }
 
 thread_local! {
@@ -149,6 +162,10 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
         tray: false,
         window_visible: false,
         browser: browser::Browser::default(),
+        backup_due: Cell::new(None),
+        backup_running: false,
+        backup_done: None,
+        backup_choice: String::new(),
         vault_path,
     };
     a.set_codes(ModelRc::from(state.code_rows.clone()));
@@ -160,6 +177,8 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     a.set_can_scan_screen(cfg!(windows));
     a.set_tray_supported(cfg!(windows));
     a.set_browser_enabled(state.prefs.browser_enabled);
+    a.set_language_index(if state.prefs.language == i18n::PORTUGUESE { 1 } else { 0 });
+    session::apply_language(&state.prefs.language);
     a.set_page(if vault::exists(&state.vault_path) { Page::Lock } else { Page::Setup });
     STATE.with(|cell| *cell.borrow_mut() = Some(state));
 
@@ -169,6 +188,8 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     transfer::wire(&ui);
     window::wire(&ui);
     browser::wire(&ui);
+    autobackup::wire(&ui);
+    check::wire(&ui);
 
     platform::refresh_autostart();
     browser::start(&ui);
@@ -194,6 +215,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
 
     try_with_state(|s| {
         clear_clipboard_if_ours(s);
+        autobackup::before_quit(s);
         s.vault = None;
     });
     Ok(())
@@ -221,6 +243,7 @@ fn tick(ui: &AppWindow) {
             session::lock_now(ui, s);
             return;
         }
+        autobackup::tick(ui, s);
         let now = otp::now_unix();
         if now != s.last_second {
             s.last_second = now;
@@ -285,6 +308,7 @@ pub fn report(ui: &AppWindow, error: bool, text: impl Into<String>) {
         | Dialog::Pin
         | Dialog::Restore
         | Dialog::Settings
+        | Dialog::Backup
         | Dialog::Browser => {
             if error {
                 a.set_dialog_info("".into());
@@ -323,6 +347,8 @@ pub fn close_dialog(ui: &AppWindow) {
         Dialog::EditLogin => logins::clear_editor(ui),
         Dialog::Qr => a.set_qr_images(ModelRc::default()),
         Dialog::Generator => a.set_gen_result("".into()),
+        Dialog::Backup => a.set_backup_password_shown("".into()),
+        Dialog::Check => a.set_check_rows(ModelRc::default()),
         _ => {}
     }
     a.set_confirm_delete(false);
@@ -332,23 +358,23 @@ pub fn close_dialog(ui: &AppWindow) {
     }
 }
 
-pub fn plural(n: usize, word: &str) -> String {
-    if n == 1 { format!("1 {word}") } else { format!("{n} {word}s") }
-}
-
 pub fn save(ui: &AppWindow, s: &State) -> bool {
     match s.vault.as_ref().map(|v| v.save()) {
         Some(Err(e)) => {
-            report(ui, true, format!("Could not save: {e}"));
+            report(ui, true, tr!("Could not save: {}", e));
             false
         }
-        _ => true,
+        Some(Ok(())) => {
+            autobackup::changed(s);
+            true
+        }
+        None => true,
     }
 }
 
 pub fn save_prefs(ui: &AppWindow, s: &State) {
     if let Err(e) = s.prefs.save() {
-        report(ui, true, format!("Could not save the settings: {e}"));
+        report(ui, true, tr!("Could not save the settings: {}", e));
     }
 }
 
@@ -415,10 +441,39 @@ pub fn clear_clipboard_if_ours(s: &mut State) {
     }
 }
 
+/// What `copy_secret` puts on the clipboard.
+#[derive(Clone, Copy)]
+pub enum Copied {
+    Code,
+    Username,
+    Password,
+    SetupKey,
+}
+
+impl Copied {
+    fn done(self) -> String {
+        match self {
+            Copied::Code => tr!("Code copied."),
+            Copied::Username => tr!("Username copied."),
+            Copied::Password => tr!("Password copied."),
+            Copied::SetupKey => tr!("Setup key copied."),
+        }
+    }
+
+    fn missing(self) -> String {
+        match self {
+            Copied::Code => tr!("There is no code to copy."),
+            Copied::Username => tr!("There is no username to copy."),
+            Copied::Password => tr!("There is no password to copy."),
+            Copied::SetupKey => tr!("There is no setup key to copy."),
+        }
+    }
+}
+
 /// Copies a code, password or username; the clipboard is cleared later.
-pub fn copy_secret(ui: &AppWindow, s: &mut State, text: Zeroizing<String>, what: &str) {
+pub fn copy_secret(ui: &AppWindow, s: &mut State, text: Zeroizing<String>, what: Copied) {
     if text.is_empty() {
-        toast(ui, true, format!("There is no {} to copy.", what.to_lowercase()));
+        toast(ui, true, what.missing());
         return;
     }
     let seconds = s.vault.as_ref().map(|v| v.settings.clipboard_clear_seconds).unwrap_or(30);
@@ -429,12 +484,12 @@ pub fn copy_secret(ui: &AppWindow, s: &mut State, text: Zeroizing<String>, what:
                 s.clipboard_timer.start(TimerMode::SingleShot, Duration::from_secs(seconds as u64), || {
                     try_with_state(clear_clipboard_if_ours)
                 });
-                toast(ui, false, format!("{what} copied. The clipboard clears in {seconds} s."));
+                toast(ui, false, format!("{} {}", what.done(), tr!("The clipboard clears in {} s.", seconds)));
             } else {
-                toast(ui, false, format!("{what} copied."));
+                toast(ui, false, what.done());
             }
         }
-        Err(e) => toast(ui, true, format!("Could not copy: {e}")),
+        Err(e) => toast(ui, true, tr!("Could not copy: {}", e)),
     }
 }
 
@@ -443,6 +498,7 @@ pub fn copy_secret(ui: &AppWindow, s: &mut State, text: Zeroizing<String>, what:
 #[cfg(windows)]
 pub mod dialogs {
     use super::AppWindow;
+    use authenticator::tr;
     use slint::ComponentHandle;
     use std::path::PathBuf;
 
@@ -450,22 +506,25 @@ pub mod dialogs {
         rfd::FileDialog::new().set_parent(&ui.window().window_handle()).set_title(title)
     }
     pub fn open_image(ui: &AppWindow) -> Option<PathBuf> {
-        base(ui, "Open QR code image").add_filter("Images", &["png", "jpg", "jpeg", "bmp", "gif", "webp"]).pick_file()
+        base(ui, &tr!("Open QR code image")).add_filter(tr!("Images"), &["png", "jpg", "jpeg", "bmp", "gif", "webp"]).pick_file()
     }
     pub fn open_backup(ui: &AppWindow) -> Option<PathBuf> {
-        base(ui, "Open backup file")
-            .add_filter("Authenticator backup", &["json"])
-            .add_filter("All files", &["*"])
+        base(ui, &tr!("Open backup file"))
+            .add_filter(tr!("Authenticator backup"), &["json"])
+            .add_filter(tr!("All files"), &["*"])
             .pick_file()
     }
     pub fn open_csv(ui: &AppWindow) -> Option<PathBuf> {
-        base(ui, "Import passwords (CSV exported by a browser or password manager)")
-            .add_filter("CSV file", &["csv"])
-            .add_filter("All files", &["*"])
+        base(ui, &tr!("Import passwords (CSV exported by a browser or password manager)"))
+            .add_filter(tr!("CSV file"), &["csv"])
+            .add_filter(tr!("All files"), &["*"])
             .pick_file()
     }
     pub fn save_backup(ui: &AppWindow, name: &str) -> Option<PathBuf> {
-        base(ui, "Save backup file").set_file_name(name).add_filter("Authenticator backup", &["json"]).save_file()
+        base(ui, &tr!("Save backup file")).set_file_name(name).add_filter(tr!("Authenticator backup"), &["json"]).save_file()
+    }
+    pub fn pick_folder(ui: &AppWindow, title: &str) -> Option<PathBuf> {
+        base(ui, title).pick_folder()
     }
 }
 
@@ -486,5 +545,8 @@ pub mod dialogs {
     }
     pub fn save_backup(_: &AppWindow, name: &str) -> Option<PathBuf> {
         Some(std::env::temp_dir().join(name))
+    }
+    pub fn pick_folder(_: &AppWindow, _title: &str) -> Option<PathBuf> {
+        std::env::var_os("AUTH_DEV_FOLDER").map(PathBuf::from)
     }
 }

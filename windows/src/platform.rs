@@ -1,6 +1,7 @@
 //! OS integration. Real implementations are for Windows; the fallbacks only
 //! exist so the app can be built and tested on other systems.
 
+
 /// Captured screen in RGBA.
 pub struct Capture {
     pub width: usize,
@@ -24,6 +25,12 @@ pub fn utc_date(unix: i64) -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
     format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// Date and time (UTC) of a unix time, "2025-03-31 14:05".
+pub fn utc_time(unix: i64) -> String {
+    let seconds = unix.rem_euclid(86_400);
+    format!("{} {:02}:{:02}", utc_date(unix), seconds / 3600, seconds % 3600 / 60)
 }
 
 #[cfg(not(windows))]
@@ -91,9 +98,9 @@ mod win {
         };
         if ok == 0 || output.pbData.is_null() {
             return Err(if protect {
-                "Windows refused to encrypt the data (DPAPI)".into()
+                crate::tr!("Windows refused to encrypt the data (DPAPI)")
             } else {
-                "This file belongs to another Windows user or computer".into()
+                crate::tr!("This file belongs to another Windows user or computer")
             });
         }
         // SAFETY: Windows returned a buffer of cbData bytes.
@@ -223,6 +230,26 @@ mod win {
         super::utc_date(unix)
     }
 
+    /// Local date and time of a unix time ("2025-03-31 14:05").
+    pub fn local_time(unix: i64) -> String {
+        let ticks = (unix.max(0) as u64 + 11_644_473_600) * 10_000_000;
+        let ft = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+        // SAFETY: plain conversions between initialised structs.
+        unsafe {
+            let mut utc: SYSTEMTIME = std::mem::zeroed();
+            let mut local: SYSTEMTIME = std::mem::zeroed();
+            if FileTimeToSystemTime(&ft, &mut utc) != 0
+                && SystemTimeToTzSpecificLocalTime(null(), &utc, &mut local) != 0
+            {
+                return format!(
+                    "{:04}-{:02}-{:02} {:02}:{:02}",
+                    local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute
+                );
+            }
+        }
+        super::utc_time(unix)
+    }
+
     // ---- registry (HKEY_CURRENT_USER only)
 
     pub fn reg_get(subkey: &str, name: Option<&str>) -> Option<String> {
@@ -268,7 +295,7 @@ mod win {
                 (data.len() * 2) as u32,
             )
         };
-        if status == ERROR_SUCCESS { Ok(()) } else { Err(format!("registry error {status}")) }
+        if status == ERROR_SUCCESS { Ok(()) } else { Err(crate::tr!("registry error {}", status)) }
     }
 
     pub fn reg_delete_value(subkey: &str, name: &str) {
@@ -298,7 +325,7 @@ mod win {
 
     pub fn set_autostart(enabled: bool) -> Result<(), String> {
         if enabled {
-            let command = autostart_command().ok_or("Could not find the program file")?;
+            let command = autostart_command().ok_or_else(|| crate::tr!("Could not find the program file"))?;
             reg_set(RUN_KEY, Some(RUN_VALUE), &command)
         } else {
             reg_delete_value(RUN_KEY, RUN_VALUE);
@@ -417,11 +444,14 @@ mod fallback {
     pub fn local_date(unix: i64) -> String {
         super::utc_date(unix)
     }
+    pub fn local_time(unix: i64) -> String {
+        super::utc_time(unix)
+    }
     pub fn autostart_enabled() -> bool {
         false
     }
     pub fn set_autostart(_enabled: bool) -> Result<(), String> {
-        Err("Only available on Windows".into())
+        Err(crate::tr!("Only available on Windows"))
     }
     pub fn refresh_autostart() {}
 }

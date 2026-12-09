@@ -138,7 +138,7 @@ fn fill_otp_choices(ui: &AppWindow, s: &mut State, linked: &str) -> i32 {
     let Some(vault) = s.vault.as_ref() else {
         return 0;
     };
-    let mut labels: Vec<SharedString> = vec!["None".into()];
+    let mut labels: Vec<SharedString> = vec![tr!("None").into()];
     let mut ids = vec![String::new()];
     for account in &vault.entries {
         let (title, name) = titles(account);
@@ -151,7 +151,7 @@ fn fill_otp_choices(ui: &AppWindow, s: &mut State, linked: &str) -> i32 {
     index
 }
 
-fn open_editor(ui: &AppWindow, id: i32, confirm_delete: bool) {
+pub fn open_editor(ui: &AppWindow, id: i32, confirm_delete: bool) {
     let a = app(ui);
     let found = with_state(|s| {
         let index = if id >= 0 { Some(index_of(s, id)?) } else { None };
@@ -185,7 +185,7 @@ fn save_login(ui: &AppWindow) -> Result<(), String> {
     with_state(|s| {
         let otp = s.otp_choice_ids.get(a.get_login_otp_index().max(0) as usize).cloned().unwrap_or_default();
         let now = otp::now_unix() as i64;
-        let index = if id >= 0 { Some(index_of(s, id).ok_or("This password no longer exists.")?) } else { None };
+        let index = if id >= 0 { Some(index_of(s, id).ok_or_else(|| tr!("This password no longer exists."))?) } else { None };
         let vault = s.vault.as_mut().ok_or("Locked")?;
         let mut login = match index {
             Some(i) => vault.logins[i].clone(),
@@ -199,7 +199,7 @@ fn save_login(ui: &AppWindow) -> Result<(), String> {
         login.otp = otp;
         login.modified = now;
         login.validate().map_err(|e| {
-            if e.contains("title or a website") { "Enter a title or a website.".to_string() } else { format!("{e}.") }
+            if login.title.is_empty() && login.url.is_empty() { tr!("Enter a title or a website.") } else { format!("{e}.") }
         })?;
         let ui_id = match index {
             Some(i) => {
@@ -214,7 +214,7 @@ fn save_login(ui: &AppWindow) -> Result<(), String> {
             }
         };
         if !save(ui, s) {
-            return Err("Could not save.".into());
+            return Err(tr!("Could not save."));
         }
         codes::refresh(ui, s, None);
         refresh(ui, s, Some(ui_id));
@@ -256,11 +256,11 @@ fn import_csv(ui: &AppWindow) {
     };
     let too_big = std::fs::metadata(&path).map(|m| m.len() > MAX_CSV_FILE).unwrap_or(false);
     if too_big {
-        return report(ui, true, "This file is too large.");
+        return report(ui, true, tr!("This file is too large."));
     }
     let text = match std::fs::read(&path) {
         Ok(bytes) => Zeroizing::new(String::from_utf8_lossy(&bytes).into_owned()),
-        Err(e) => return report(ui, true, format!("Could not read the file: {e}")),
+        Err(e) => return report(ui, true, tr!("Could not read the file: {}", e)),
     };
     let imported = match csv::import(&text) {
         Ok(imported) => imported,
@@ -290,9 +290,11 @@ fn import_csv(ui: &AppWindow) {
         refresh_all(ui, s);
         let mut text = result.summary();
         if skipped_rows > 0 {
-            text.push_str(&format!(" {} skipped.", plural(skipped_rows, "row")));
+            text.push(' ');
+            text.push_str(&count(skipped_rows, "1 row skipped.", "{} rows skipped."));
         }
-        text.push_str(" Now delete the CSV file: it has your passwords in plain text.");
+        text.push(' ');
+        text.push_str(&tr!("Now delete the CSV file: it has your passwords in plain text."));
         toast(ui, false, text);
     });
 }
@@ -306,7 +308,7 @@ pub fn wire(ui: &AppWindow) {
         Ok(()) => {
             let new = app(&ui).get_login_edit_id() < 0;
             close_dialog(&ui);
-            toast(&ui, false, if new { "Password saved." } else { "Changes saved." });
+            toast(&ui, false, if new { tr!("Password saved.") } else { tr!("Changes saved.") });
         }
         Err(e) => report(&ui, true, e),
     });
@@ -322,7 +324,7 @@ pub fn wire(ui: &AppWindow) {
         });
         close_dialog(&ui);
         if deleted == Some(true) {
-            toast(&ui, false, "Password deleted.");
+            toast(&ui, false, tr!("Password deleted."));
         }
     });
 
@@ -332,7 +334,7 @@ pub fn wire(ui: &AppWindow) {
             return;
         };
         let username = Zeroizing::new(vault.logins[index].username.clone());
-        copy_secret(&ui, s, username, "Username");
+        copy_secret(&ui, s, username, Copied::Username);
     }));
 
     callback!(ui, on_copy_password, |ui, id| with_state(|s| {
@@ -341,7 +343,7 @@ pub fn wire(ui: &AppWindow) {
             return;
         };
         let password = Zeroizing::new(vault.logins[index].password.as_str().to_string());
-        copy_secret(&ui, s, password, "Password");
+        copy_secret(&ui, s, password, Copied::Password);
     }));
 
     callback!(ui, on_copy_login_code, |ui, id| with_state(|s| {
@@ -351,11 +353,11 @@ pub fn wire(ui: &AppWindow) {
         };
         let link = &vault.logins[index].otp;
         let Some(account) = vault.entries.iter().find(|a| !link.is_empty() && &a.id == link) else {
-            toast(&ui, true, "This password has no 2FA code. Choose one with Edit.");
+            toast(&ui, true, tr!("This password has no 2FA code. Choose one with Edit."));
             return;
         };
         let code = Zeroizing::new(account.code_at(otp::now_unix()));
-        copy_secret(&ui, s, code, "2FA code");
+        copy_secret(&ui, s, code, Copied::Code);
     }));
 
     callback!(ui, on_open_url, |ui, id| {
@@ -366,10 +368,10 @@ pub fn wire(ui: &AppWindow) {
         match url.as_deref().and_then(login::launch_url) {
             Some(url) => {
                 if !platform::open_external(std::ffi::OsStr::new(&url)) {
-                    toast(&ui, true, "Could not open the browser.");
+                    toast(&ui, true, tr!("Could not open the browser."));
                 }
             }
-            None => toast(&ui, true, "This password has no website address."),
+            None => toast(&ui, true, tr!("This password has no website address.")),
         }
     });
 
@@ -400,7 +402,7 @@ pub fn wire(ui: &AppWindow) {
 
     callback!(ui, on_copy_generated, |ui| {
         let text = Zeroizing::new(app(&ui).get_gen_result().to_string());
-        with_state(|s| copy_secret(&ui, s, text, "Password"));
+        with_state(|s| copy_secret(&ui, s, text, Copied::Password));
     });
 
     callback!(ui, on_import_csv, |ui| import_csv(&ui));

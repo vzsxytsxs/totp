@@ -52,7 +52,7 @@ object QrCodes {
     }
 
     fun decodeImage(resolver: ContentResolver, uri: Uri): List<String> {
-        val bitmap = loadBitmap(resolver, uri) ?: throw IllegalArgumentException("Could not open the image")
+        val bitmap = loadBitmap(resolver, uri) ?: throw IllegalArgumentException(t("Could not open the image"))
         return try {
             decodeBitmap(bitmap)
         } finally {

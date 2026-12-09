@@ -70,6 +70,8 @@ import app.authenticator.core.Base32
 import app.authenticator.core.HashAlgorithm
 import app.authenticator.core.OtpException
 import app.authenticator.core.OtpType
+import app.authenticator.t
+import app.authenticator.tCore
 import com.google.zxing.qrcode.QRCodeReader
 import java.util.concurrent.Executors
 
@@ -134,7 +136,7 @@ fun ScannerScreen(
                 cameraProvider.unbindAll()
                 cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
             } catch (e: Exception) {
-                cameraError = "The camera could not be started: ${e.message ?: e.javaClass.simpleName}"
+                cameraError = t("The camera could not be started: %s", e.message ?: e.javaClass.simpleName)
             }
         }, mainExecutor)
         onDispose {
@@ -153,8 +155,8 @@ fun ScannerScreen(
         )
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White) }
-                Text("Scan QR code", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = t("Close"), tint = Color.White) }
+                Text(t("Scan QR code"), color = Color.White, style = MaterialTheme.typography.titleMedium)
             }
             Spacer(Modifier.weight(1f))
             Column(
@@ -166,13 +168,13 @@ fun ScannerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    cameraError ?: status ?: "Point the camera at the QR code. Google Authenticator exports with several codes are imported one by one.",
+                    cameraError ?: status ?: t("Point the camera at the QR code. Google Authenticator exports with several codes are imported one by one."),
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onPickImage) { Text("Use a screenshot instead", color = Color.White) }
+                TextButton(onClick = onPickImage) { Text(t("Use a screenshot instead"), color = Color.White) }
             }
         }
     }
@@ -201,7 +203,7 @@ fun ManualEntryScreen(
     fun submit() {
         error = null
         if (issuer.isBlank() && name.isBlank()) {
-            error = "Enter the service or account name."
+            error = t("Enter the service or account name.")
             return
         }
         try {
@@ -212,20 +214,20 @@ fun ManualEntryScreen(
                 secret = Base32.decode(secret),
                 algorithm = algorithm,
                 digits = digits,
-                period = if (hotp) 30 else period.trim().toIntOrNull() ?: throw OtpException("The period must be a number of seconds."),
-                counter = if (hotp) counter.trim().toLongOrNull() ?: throw OtpException("The counter must be a number.") else 0,
+                period = if (hotp) 30 else period.trim().toIntOrNull() ?: throw OtpException(t("The period must be a number of seconds.")),
+                counter = if (hotp) counter.trim().toLongOrNull() ?: throw OtpException(t("The counter must be a number.")) else 0,
             ).validate()
             onAdd(account)
         } catch (e: OtpException) {
-            error = e.message
+            error = e.message?.let(::tCore)
         }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Enter setup key") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                title = { Text(t("Enter setup key")) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Back")) } },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -238,61 +240,61 @@ fun ManualEntryScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedTextField(issuer, { issuer = it }, label = { Text("Service (e.g. GitHub)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(name, { name = it }, label = { Text("Account (e.g. you@example.com)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(issuer, { issuer = it }, label = { Text(t("Service (e.g. GitHub)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it }, label = { Text(t("Account (e.g. you@example.com)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(
                 secret,
                 { secret = it },
-                label = { Text("Secret key") },
+                label = { Text(t("Secret key")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Advanced options", modifier = Modifier.weight(1f))
+                Text(t("Advanced options"), modifier = Modifier.weight(1f))
                 Switch(checked = advanced, onCheckedChange = { advanced = it })
             }
             if (advanced) {
-                Text("Type", style = MaterialTheme.typography.labelLarge)
+                Text(t("Type"), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !hotp, onClick = { hotp = false }, label = { Text("Time-based (TOTP)") })
-                    FilterChip(selected = hotp, onClick = { hotp = true }, label = { Text("Counter (HOTP)") })
+                    FilterChip(selected = !hotp, onClick = { hotp = false }, label = { Text(t("Time-based (TOTP)")) })
+                    FilterChip(selected = hotp, onClick = { hotp = true }, label = { Text(t("Counter (HOTP)")) })
                 }
-                Text("Algorithm", style = MaterialTheme.typography.labelLarge)
+                Text(t("Algorithm"), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HashAlgorithm.entries.forEach { alg ->
                         FilterChip(selected = algorithm == alg, onClick = { algorithm = alg }, label = { Text(alg.jsonName) })
                     }
                 }
-                Text("Digits", style = MaterialTheme.typography.labelLarge)
+                Text(t("Digits"), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(6, 7, 8).forEach { d ->
                         FilterChip(selected = digits == d, onClick = { digits = d }, label = { Text("$d") })
                     }
                 }
                 if (hotp) {
-                    OutlinedTextField(counter, { counter = it }, label = { Text("Counter") }, singleLine = true,
+                    OutlinedTextField(counter, { counter = it }, label = { Text(t("Counter")) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                 } else {
-                    OutlinedTextField(period, { period = it }, label = { Text("Period (seconds)") }, singleLine = true,
+                    OutlinedTextField(period, { period = it }, label = { Text(t("Period (seconds)")) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(onClick = ::submit, modifier = Modifier.fillMaxWidth()) { Text("Add account") }
+            Button(onClick = ::submit, modifier = Modifier.fillMaxWidth()) { Text(t("Add account")) }
 
             Spacer(Modifier.height(12.dp))
-            Text("Or paste a link", style = MaterialTheme.typography.titleSmall)
+            Text(t("Or paste a link"), style = MaterialTheme.typography.titleSmall)
             OutlinedTextField(
                 link,
                 { link = it },
-                label = { Text("otpauth://… or otpauth-migration://…") },
+                label = { Text(t("otpauth://… or otpauth-migration://…")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
             )
             FilledTonalButton(onClick = { if (link.isNotBlank()) onLink(link) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Add from link")
+                Text(t("Add from link"))
             }
         }
     }

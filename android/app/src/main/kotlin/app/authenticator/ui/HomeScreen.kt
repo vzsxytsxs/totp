@@ -71,6 +71,7 @@ import app.authenticator.core.Account
 import app.authenticator.core.Login
 import app.authenticator.core.Otp
 import app.authenticator.core.OtpType
+import app.authenticator.t
 import kotlinx.coroutines.delay
 
 fun formatCode(code: String): String = when (code.length) {
@@ -100,6 +101,7 @@ fun HomeScreen(
     onManual: () -> Unit,
     onRestore: () -> Unit,
     onExport: () -> Unit,
+    onPasswordCheck: () -> Unit,
     onSettings: () -> Unit,
     onLock: () -> Unit,
 ) {
@@ -138,7 +140,7 @@ fun HomeScreen(
                         TextField(
                             value = query,
                             onValueChange = { query = it },
-                            placeholder = { Text(if (passwords) "Search passwords" else "Search codes") },
+                            placeholder = { Text(if (passwords) t("Search passwords") else t("Search codes")) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             colors = TextFieldDefaults.colors(
@@ -153,26 +155,29 @@ fun HomeScreen(
                     },
                     actions = {
                         IconButton(onClick = { searching = false; query = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Close search")
+                            Icon(Icons.Default.Close, contentDescription = t("Close search"))
                         }
                     },
                 )
             } else {
                 TopAppBar(
-                    title = { Text(if (passwords) "Passwords" else "Authenticator") },
+                    title = { Text(if (passwords) t("Passwords") else "Authenticator") },
                     actions = {
                         if (hasItems) {
-                            IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, contentDescription = "Search") }
+                            IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, contentDescription = t("Search")) }
                         }
                         if (lockAvailable) {
-                            IconButton(onClick = onLock) { Icon(Icons.Default.Lock, contentDescription = "Lock") }
+                            IconButton(onClick = onLock) { Icon(Icons.Default.Lock, contentDescription = t("Lock")) }
                         }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = t("More")) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text("Export / transfer") }, onClick = { menu = false; onExport() })
-                                DropdownMenuItem(text = { Text("Restore backup file") }, onClick = { menu = false; onRestore() })
-                                DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; onSettings() })
+                                DropdownMenuItem(text = { Text(t("Export / transfer")) }, onClick = { menu = false; onExport() })
+                                DropdownMenuItem(text = { Text(t("Restore backup file")) }, onClick = { menu = false; onRestore() })
+                                if (logins.isNotEmpty()) {
+                                    DropdownMenuItem(text = { Text(t("Password check")) }, onClick = { menu = false; onPasswordCheck() })
+                                }
+                                DropdownMenuItem(text = { Text(t("Settings")) }, onClick = { menu = false; onSettings() })
                             }
                         }
                     },
@@ -181,9 +186,9 @@ fun HomeScreen(
         },
         floatingActionButton = {
             if (passwords) {
-                FloatingActionButton(onClick = onAddLogin) { Icon(Icons.Default.Add, contentDescription = "Add password") }
+                FloatingActionButton(onClick = onAddLogin) { Icon(Icons.Default.Add, contentDescription = t("Add password")) }
             } else {
-                FloatingActionButton(onClick = { addSheet = true }) { Icon(Icons.Default.Add, contentDescription = "Add account") }
+                FloatingActionButton(onClick = { addSheet = true }) { Icon(Icons.Default.Add, contentDescription = t("Add account")) }
             }
         },
         bottomBar = {
@@ -192,13 +197,13 @@ fun HomeScreen(
                     selected = !passwords,
                     onClick = { if (passwords) { searching = false; query = ""; onTab(HomeTab.Codes) } },
                     icon = { Icon(AppIcons.Shield, contentDescription = null) },
-                    label = { Text("2FA codes") },
+                    label = { Text(t("2FA codes")) },
                 )
                 NavigationBarItem(
                     selected = passwords,
                     onClick = { if (!passwords) { searching = false; query = ""; onTab(HomeTab.Passwords) } },
                     icon = { Icon(AppIcons.Key, contentDescription = null) },
-                    label = { Text("Passwords") },
+                    label = { Text(t("Passwords")) },
                 )
             }
         },
@@ -211,7 +216,7 @@ fun HomeScreen(
         when {
             passwords && logins.isEmpty() -> PasswordsEmptyState(Modifier.padding(padding), onAdd = onAddLogin)
             passwords && visibleLogins.isEmpty() -> Text(
-                "No passwords match your search.",
+                t("No passwords match your search."),
                 modifier = Modifier.padding(padding).padding(32.dp).fillMaxWidth(),
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -219,7 +224,7 @@ fun HomeScreen(
             passwords -> PasswordList(visibleLogins, linked, listPadding, onOpen = onOpenLogin, onCopy = onCopyLogin)
             entries.isEmpty() -> EmptyState(Modifier.padding(padding), onAdd = { addSheet = true })
             visible.isEmpty() -> Text(
-                "No accounts match your search.",
+                t("No accounts match your search."),
                 modifier = Modifier.padding(padding).padding(32.dp).fillMaxWidth(),
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -234,7 +239,7 @@ fun HomeScreen(
                 }
                 item {
                     Text(
-                        "Tap a code to copy it · long-press to edit",
+                        t("Tap a code to copy it · long-press to edit"),
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodySmall,
@@ -249,24 +254,24 @@ fun HomeScreen(
         ModalBottomSheet(onDismissRequest = { addSheet = false }) {
             Column(Modifier.padding(bottom = 24.dp)) {
                 Text(
-                    "Add account",
+                    t("Add account"),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
-                SheetItem(AppIcons.Camera, "Scan QR code", "From a website, or Google Authenticator's export screen") {
+                SheetItem(AppIcons.Camera, t("Scan QR code"), t("From a website, or Google Authenticator's export screen")) {
                     addSheet = false; onScan()
                 }
-                SheetItem(AppIcons.Image, "Scan QR from image", "Screenshot or photo saved on the phone") {
+                SheetItem(AppIcons.Image, t("Scan QR from image"), t("Screenshot or photo saved on the phone")) {
                     addSheet = false; onPickImage()
                 }
-                SheetItem(AppIcons.Key, "Enter setup key", "Type the secret key or paste an otpauth:// link") {
+                SheetItem(AppIcons.Key, t("Enter setup key"), t("Type the secret key or paste an otpauth:// link")) {
                     addSheet = false; onManual()
                 }
-                SheetItem(AppIcons.Restore, "Restore backup file", "Encrypted backup from this app on Android or Windows") {
+                SheetItem(AppIcons.Restore, t("Restore backup file"), t("Encrypted backup from this app on Android or Windows")) {
                     addSheet = false; onRestore()
                 }
                 Text(
-                    "From Google Authenticator: open it → menu → Transfer accounts → Export accounts, then use \"Scan QR code\" here for each code it shows.",
+                    t("From Google Authenticator: open it → menu → Transfer accounts → Export accounts, then use \"Scan QR code\" here for each code it shows."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
@@ -299,15 +304,15 @@ private fun EmptyState(modifier: Modifier, onAdd: () -> Unit) {
     ) {
         Icon(AppIcons.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(64.dp))
         Spacer(Modifier.height(16.dp))
-        Text("No accounts yet", style = MaterialTheme.typography.titleLarge)
+        Text(t("No accounts yet"), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Scan a QR code, enter a setup key, or import everything from Google Authenticator.",
+            t("Scan a QR code, enter a setup key, or import everything from Google Authenticator."),
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onAdd) { Text("Add account") }
+        Button(onClick = onAdd) { Text(t("Add account")) }
     }
 }
 
@@ -361,8 +366,8 @@ private fun EntryRow(entry: Entry, now: Long, onCopy: () -> Unit, onNext: () -> 
                 Text("$remaining", style = MaterialTheme.typography.labelSmall, color = codeColor)
             }
         } else {
-            IconButton(onClick = onNext) { Icon(Icons.Default.Refresh, contentDescription = "Next code") }
+            IconButton(onClick = onNext) { Icon(Icons.Default.Refresh, contentDescription = t("Next code")) }
         }
-        IconButton(onClick = onEdit) { Icon(Icons.Default.MoreVert, contentDescription = "Edit or delete") }
+        IconButton(onClick = onEdit) { Icon(Icons.Default.MoreVert, contentDescription = t("Edit or delete")) }
     }
 }
