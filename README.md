@@ -12,12 +12,20 @@ anúncios nem telemetria. No Android o app nem tem permissão de internet.
 | Adicionar 2FA por texto | chave de configuração ou link `otpauth://` | chave de configuração ou link `otpauth://` |
 | Importar do Google Authenticator | sim (QR de "Transferir contas") | sim (QR de "Transferir contas") |
 | Senhas | lista, adicionar, ver e editar, gerador, ligar a um código 2FA | o mesmo + importar CSV do navegador + extensão que preenche no navegador |
+| Preencher logins sozinho | preenchimento automático do Android, em apps e navegadores | extensão do navegador (preenche e oferece para salvar logins novos) |
+| Verificação de senhas | avisa de senhas fracas ou repetidas, conferidas no próprio aparelho | igual |
+| Backup automático | cópia criptografada numa pasta que você escolhe, a cada mudança | igual |
 | Exportar | QR de um código só, QR no formato do Google Authenticator ou backup com senha, escolhendo o que entra | igual |
 | Bloqueio | digital, rosto ou PIN/padrão/senha do celular | PIN ou senha próprio do app |
+| Idioma | inglês (padrão) ou português | inglês (padrão) ou português |
 | Extras | — | fica na área de notificação, inicia com o Windows, bloqueia junto com o Windows |
 
 Os dois apps leem o mesmo arquivo de backup, então dá para passar códigos e
-senhas do celular para o PC e vice-versa. A interface dos apps está em inglês.
+senhas do celular para o PC e vice-versa.
+
+A interface vem em inglês e pode ser trocada para **português** nas
+configurações (veja [Idioma](#idioma)). Os nomes de menus e botões neste README
+estão em inglês, que é o padrão.
 
 ## Segurança
 
@@ -27,7 +35,8 @@ senhas do celular para o PC e vice-versa. A interface dos apps está em inglês.
 - Bloqueio por biometria (digital/rosto) com alternativa pelo PIN, padrão ou senha do celular. Também pede autenticação para exportar e para desligar o bloqueio.
 - Bloqueia prints e esconde os códigos na tela de apps recentes (pode ser desligado nas configurações).
 - O código ou senha copiado é marcado como sensível e apagado da área de transferência após 30 s.
-- Backup automático do Android e transferência entre aparelhos desativados para os segredos. Use o backup criptografado do próprio app.
+- Backup do sistema Android (nuvem do Google) e transferência entre aparelhos desativados para os segredos. Use o backup criptografado do próprio app.
+- Preenchimento automático: só oferece um login quando o site ou app bate com o que está salvo, e com o bloqueio do app ligado nada é preenchido sem a sua digital, rosto ou bloqueio de tela.
 
 **Windows**
 - Códigos e senhas ficam em `%APPDATA%\Authenticator\vault.dat`, protegidos em duas camadas:
@@ -44,10 +53,14 @@ senhas do celular para o PC e vice-versa. A interface dos apps está em inglês.
 + pipe local do Windows), nunca pela internet. É pareada uma vez com um código
 que você confirma no app, e cada mensagem é criptografada. Só entrega uma senha
 com o app desbloqueado e só para o site certo (o domínio da página tem que
-bater com o site salvo). Detalhes em [docs/browser-protocol.md](docs/browser-protocol.md).
+bater com o site salvo). "Oferecer para salvar logins" vem desligado: ao ligar,
+o navegador pede a permissão de ler os sites, e o que você digita num login só
+é comparado com o app neste PC. Detalhes em [docs/browser-protocol.md](docs/browser-protocol.md).
 
 **Backup**: arquivo JSON com Argon2id + AES-256-GCM, documentado em
-[docs/backup-format.md](docs/backup-format.md). Sem a senha não abre.
+[docs/backup-format.md](docs/backup-format.md). Sem a senha não abre. O backup
+automático grava esse mesmo tipo de arquivo numa pasta sua; quem leva a pasta
+para a nuvem (se você quiser) é o seu programa de sincronização, nunca o app.
 
 ## Baixar
 
@@ -57,7 +70,7 @@ Cada push gera os executáveis no GitHub Actions:
 - `Authenticator-Windows` → `Authenticator.exe` (não precisa instalar; é só abrir)
 - `Authenticator-Android` → `Authenticator.apk`
 
-As versões prontas ficam em **Releases** (por exemplo `v2.0.0`).
+As versões prontas ficam em **Releases** (por exemplo `v2.1.0`).
 
 - **Windows**: como o `.exe` não tem assinatura digital paga, o SmartScreen pode avisar. Clique em "Mais informações" → "Executar assim mesmo".
 - **Android**: permita "instalar apps desconhecidos" para o navegador ou gerenciador de arquivos que abrir o APK. Precisa de Android 8.0 ou mais novo.
@@ -73,7 +86,8 @@ contas**. Crie a chave uma vez, antes de começar a usar o app de verdade:
 2. Ele cria `android\release.jks` e `android\keystore.properties`, que não vão para o git. **Guarde uma cópia do `release.jks` e da senha.**
 3. Para o GitHub Actions usar a mesma chave, crie os secrets que o script mostra no final (Settings → Secrets and variables → Actions).
 
-De qualquer forma, mantenha sempre um backup criptografado (menu → **Export / transfer**).
+De qualquer forma, mantenha sempre um backup criptografado (menu → **Export / transfer**,
+ou ligue o [backup automático](#backup-automático)).
 
 ## Como usar
 
@@ -105,6 +119,37 @@ e abrir a foto no Windows (**Tools** → **Open QR code image…**).
 - **Windows**: **View** → **Passwords** (Ctrl+2). **File** → **Import passwords from browser (CSV)…** importa o CSV exportado pelo Chrome/Thorium/Edge, Firefox ou Bitwarden.
 - Cada senha pode ser ligada a um código 2FA (campo "2FA code"): aí o app e a extensão mostram/preenchem o código junto.
 - **Generate a password** (Android) / **Tools** → **Password generator…** (Ctrl+G, Windows) cria senhas aleatórias.
+- **Password check** (Android: menu ⋮; Windows: **Tools** → **Password check…**) lista as senhas fracas, muito comuns ou usadas em mais de um login. A conferência é feita no próprio aparelho; nada é enviado. Toque/clique num item para trocar a senha.
+
+### Preenchimento automático no Android
+
+O app pode preencher usuário, senha e código 2FA em outros apps e nos navegadores.
+
+1. No Authenticator: menu (⋮) → **Settings** → **Autofill** → **Turn on…** e escolha **Authenticator** na lista do Android.
+2. No Chrome, abra também as configurações do Chrome → **Serviços de preenchimento automático** → **Preencher automaticamente usando outro serviço**.
+3. Num campo de login, toque em **Fill in with Authenticator**. Se o bloqueio do app estiver ligado, ele pede a digital/rosto antes; se houver mais de um login para o site, você escolhe qual.
+
+Só são sugeridos os logins cujo site bate com a página (ou com o app) aberto.
+
+### Backup automático
+
+Mantém uma cópia criptografada de tudo numa pasta que você escolhe, regravada
+alguns segundos depois de cada mudança. É um arquivo por dia
+(`authenticator-auto-backup-AAAA-MM-DD.json`) e os 7 mais novos são mantidos.
+
+- **Android**: menu (⋮) → **Settings** → **Automatic backup** → **Set up…**: escolha a senha dos backups e a pasta.
+- **Windows**: **File** → **Automatic backup…**: escolha a pasta, a senha e clique em **Turn on**.
+
+Se a pasta for uma que o OneDrive, Google Drive, Dropbox ou Syncthing copia (ou
+um pendrive/cartão), você fica protegido se perder o aparelho, e o app continua
+sem usar a internet. Para restaurar, use **Restore backup** com a senha do
+backup. Anote essa senha: sem ela o arquivo não abre.
+
+### Idioma
+
+- **Android**: menu (⋮) → **Settings** → **Language** → **Português**.
+- **Windows**: **File** → **Settings…** → **Language** → **Português**.
+- A extensão do navegador usa o idioma escolhido no app do Windows.
 
 ### Extensão do navegador (Windows)
 
@@ -121,6 +166,7 @@ Uso:
 - Ou aperte **Ctrl+Shift+U**: preenche usuário e senha, ou o código 2FA na página seguinte.
 - Se o app estiver bloqueado (ou fechado na área de notificação), a janela aparece pedindo o PIN e o preenchimento continua depois.
 - Para salvar um login novo: digite na página, clique no ícone → **Save login from this page**.
+- Para a extensão **oferecer sozinha** para salvar: nas configurações da extensão, ligue **Offer to save logins** (o navegador pede a permissão de ler os sites). Depois de entrar num site com um login que ainda não está no app, aparece um cartão no canto de baixo da página com **Save** / **Not now** / **Never for this site**. Com o app bloqueado nada é perguntado. Vale desligar a oferta de salvar senhas do próprio navegador, para os dois não perguntarem ao mesmo tempo.
 - Em **Settings** dá para fazer o app perguntar antes de entregar cada senha ao navegador.
 
 ### Windows: área de notificação e iniciar com o Windows
@@ -189,8 +235,9 @@ Também dá para abrir a pasta `android\` direto no Android Studio.
 ### Testes
 
 ```powershell
-cd windows; cargo test                 # Rust: RFC 4226/6238, importação, backup, cofre, QR, extensão
+cd windows; cargo test                 # Rust: RFC 4226/6238, importação, backup, cofre, QR, extensão, traduções
 cd android; .\gradlew.bat -p core test # Kotlin: mesma lógica e mesmos vetores
+python android\check-translations.py   # confere se todo texto do Android tem tradução
 ```
 
 Os dois conjuntos de testes usam os mesmos vetores em `docs/test-vectors/`,
@@ -201,14 +248,15 @@ backup do outro.
 
 ```
 windows/            App do Windows (Rust)
-  src/              núcleo (otp, migration, backup, crypto, vault, login, csv, merge)
+  src/              núcleo (otp, migration, backup, crypto, vault, login, csv, merge, health, autobackup, i18n)
   src/gui/          interface, área de notificação, integração com o navegador
   src/browser/      protocolo da extensão, pipe local e host de native messaging
   ui/app.slint      telas
+  lang/pt/          textos em português (arquivo .po)
 browser-extension/  extensão para navegadores Chromium (Manifest V3)
 android/
   core/             lógica em Kotlin puro (testada no PC, sem Android)
-  app/              app Android (Compose, CameraX, Keystore, biometria)
+  app/              app Android (Compose, CameraX, Keystore, biometria, preenchimento automático)
 docs/               formato do backup, protocolo da extensão e vetores de teste
 scripts/            scripts de compilação para o Windows
 .github/workflows/  CI: compila e testa os dois apps
