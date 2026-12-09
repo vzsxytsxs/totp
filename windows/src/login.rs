@@ -141,7 +141,7 @@ impl Site {
         Some(Site { scheme, host, port })
     }
 
-    fn is_ip_or_local(&self) -> bool {
+    pub fn is_ip_or_local(&self) -> bool {
         self.host.starts_with('[')
             || self.host == "localhost"
             || self.host.ends_with(".localhost")

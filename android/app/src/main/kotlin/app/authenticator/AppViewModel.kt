@@ -22,8 +22,13 @@ import app.authenticator.core.OtpException
 import app.authenticator.core.OtpType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.security.SecureRandom
 
@@ -44,8 +49,11 @@ sealed interface Screen {
     data object ExportChoose : Screen
     data object Settings : Screen
 
-    /** Add ([id] null) or view and edit a saved login. */
-    data class LoginEdit(val id: String?) : Screen
+    /** Add ([id] null) or view and edit a saved login; [fromCheck] returns to the password check. */
+    data class LoginEdit(val id: String?, val fromCheck: Boolean = false) : Screen
+
+    /** Weak and reused passwords. */
+    data object PasswordCheck : Screen
 }
 
 /** Ids of the accounts and logins chosen for an export. */
@@ -63,6 +71,9 @@ sealed interface ScanOutcome {
 }
 
 const val MAX_BACKUP_BYTES = 20 * 1024 * 1024
+
+/** A change is written to the automatic backup this long after the last one. */
+private const val BACKUP_DELAY_MS = 5_000L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -95,6 +106,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Password typed for a backup being saved, waiting for the file location. */
     var pendingExportPassword: String? = null
 
+    /** Password of the automatic backup (kept in the vault); empty when it is off or the app is locked. */
+    var backupPassword by mutableStateOf("")
+        private set
+    var backupStatus by mutableStateOf(settingsStore.backupStatus)
+        private set
+
+    /** Password typed for the automatic backup, waiting for the folder. */
+    var pendingAutoBackupPassword: String? = null
+
     /** True while a system screen we opened (picker, prompt) covers the app. */
     var suppressLock = false
 
@@ -104,8 +124,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val seenBatches = mutableMapOf<Int, MutableSet<Int>>()
     private var backgroundedAt: Long? = null
     private var pendingLink: String? = null
+    private var backupJob: Job? = null
+    private var backupGeneration = 0
+    private val backupLock = Mutex()
 
     init {
+        Lang.code = settings.language
         if (settings.appLock && canAuthenticate()) locked = true else load()
     }
 
@@ -136,6 +160,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         screen = Screen.Home
         pendingBackup = null
         pendingExportPassword = null
+        pendingAutoBackupPassword = null
+        backupPassword = ""
         scanStatus = null
         seenBatches.clear()
     }
@@ -163,9 +189,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val fixed = Merge.ensureIds(data.accounts, data.logins)
                 entries = fixed.accounts.map { Entry(nextId++, it) }
                 logins = fixed.logins
+                backupPassword = data.backupPassword
+                settingsStore.hasLogins = fixed.logins.isNotEmpty()
                 vaultError = null
                 loaded = true
-                if (fixed.changed) save()
+                if (fixed.changed) save() else if (settingsStore.backupPending) scheduleBackup()
                 pendingLink?.let {
                     pendingLink = null
                     openLink(it)
@@ -182,6 +210,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             withContext(ioSerial) { store.destroy() }
             entries = emptyList()
             logins = emptyList()
+            settingsStore.hasLogins = false
+            if (settings.backupFolder.isNotEmpty()) disableAutoBackup()
             vaultError = null
             loaded = true
         }
@@ -190,6 +220,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun updateSettings(new: AppSettings) {
         settings = new
         settingsStore.save(new)
+        Lang.code = new.language
     }
 
     // ---------------------------------------------------------------- accounts
@@ -197,13 +228,101 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun save() {
         val snapshot = entries.map { it.account }
         val loginSnapshot = logins
+        val password = backupPassword
+        settingsStore.hasLogins = loginSnapshot.isNotEmpty()
         viewModelScope.launch {
             try {
-                withContext(ioSerial) { store.save(snapshot, loginSnapshot) }
+                withContext(ioSerial) { store.save(snapshot, loginSnapshot, password) }
             } catch (e: Exception) {
                 message("Could not save: ${e.message}")
             }
         }
+        scheduleBackup()
+    }
+
+    // ---------------------------------------------------------------- automatic backup
+
+    val autoBackupOn: Boolean get() = settings.backupFolder.isNotEmpty() && backupPassword.isNotEmpty()
+
+    /**
+     * Writes an encrypted backup into the chosen folder a moment after the last
+     * change. Works on a copy of the lists, so it also finishes after a lock.
+     */
+    private fun scheduleBackup(delayMs: Long = BACKUP_DELAY_MS) {
+        val folder = settings.backupFolder
+        val password = backupPassword
+        if (folder.isEmpty() || password.isEmpty()) return
+        val accounts = entries.map { it.account }
+        val loginSnapshot = logins
+        // An empty list is never written over a good backup.
+        if (accounts.isEmpty() && loginSnapshot.isEmpty()) return
+        settingsStore.backupPending = true
+        val generation = ++backupGeneration
+        val app = getApplication<Application>()
+        backupJob?.cancel()
+        backupJob = viewModelScope.launch {
+            delay(delayMs)
+            // Once started, a backup is finished even if another change arrives meanwhile.
+            withContext(NonCancellable) {
+                val error = backupLock.withLock {
+                    runCatching {
+                        val contents = withContext(Dispatchers.Default) { Backup.create(accounts, password, logins = loginSnapshot) }
+                        withContext(Dispatchers.IO) { AutoBackup.write(app, Uri.parse(folder), contents) }
+                    }.exceptionOrNull()
+                }
+                if (settings.backupFolder != folder) return@withContext
+                if (error == null && generation == backupGeneration) settingsStore.backupPending = false
+                val failedBefore = backupStatus.error.isNotEmpty()
+                val status = BackupStatus(System.currentTimeMillis(), error?.let { it.message ?: it.toString() }.orEmpty())
+                settingsStore.backupStatus = status
+                backupStatus = status
+                if (error != null && !failedBefore) message(t("Automatic backup failed: %s", status.error))
+            }
+        }
+    }
+
+    /** Turns the automatic backup on, into [folder] (from the system folder chooser). */
+    fun enableAutoBackup(folder: Uri, password: String) {
+        if (!loaded) return
+        val resolver = getApplication<Application>().contentResolver
+        try {
+            resolver.takePersistableUriPermission(folder, AutoBackup.ACCESS)
+        } catch (e: SecurityException) {
+            message(t("This folder cannot be used. Choose another one."))
+            return
+        }
+        releaseBackupFolder(except = folder.toString())
+        backupPassword = password
+        backupStatus = BackupStatus()
+        settingsStore.backupStatus = backupStatus
+        updateSettings(settings.copy(backupFolder = folder.toString()))
+        save()
+        backupNow()
+    }
+
+    fun backupNow() {
+        if (entries.isEmpty() && logins.isEmpty()) {
+            message(t("Nothing to back up yet."))
+            return
+        }
+        scheduleBackup(0)
+    }
+
+    fun disableAutoBackup() {
+        backupJob?.cancel()
+        releaseBackupFolder(except = null)
+        backupPassword = ""
+        settingsStore.backupPending = false
+        backupStatus = BackupStatus()
+        settingsStore.backupStatus = backupStatus
+        updateSettings(settings.copy(backupFolder = ""))
+        if (loaded) save()
+    }
+
+    private fun releaseBackupFolder(except: String?) {
+        val old = settings.backupFolder
+        if (old.isEmpty() || old == except) return
+        runCatching { getApplication<Application>().contentResolver.releasePersistableUriPermission(Uri.parse(old), AutoBackup.ACCESS) }
     }
 
     /** Adds accounts (skipping duplicates) and returns a summary for the user. */

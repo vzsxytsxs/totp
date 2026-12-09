@@ -5,6 +5,7 @@ pub mod base32;
 pub mod browser;
 pub mod crypto;
 pub mod csv;
+pub mod health;
 pub mod login;
 pub mod merge;
 pub mod migration;

@@ -99,7 +99,40 @@ data class Site(val scheme: String, val host: String, val port: Int?) {
             if (h.isEmpty() || h.any { it.isWhitespace() || it in "\\<>\"'`{}|^%" }) return null
             return Site(scheme, h, port)
         }
+
+        /**
+         * How well a saved login's website matches a page; null means the page
+         * must not get this login. Same rules as the Windows app
+         * (windows/src/login.rs, `match_score`): only http(s) pages, never an
+         * https login on an http page, the same host or a subdomain of it
+         * (never a look-alike), and a saved port must match.
+         */
+        fun matchScore(loginUrl: String, pageUrl: String): Int? {
+            val page = parse(pageUrl) ?: return null
+            if (page.scheme != "https" && page.scheme != "http") return null
+            val login = parse(loginUrl) ?: return null
+            when (login.scheme) {
+                "https" -> if (page.scheme == "http") return null
+                "" -> if (page.scheme == "http" && !login.isIpOrLocal) return null
+                "http" -> {}
+                else -> return null
+            }
+            if (login.port != null) {
+                val pagePort = page.port ?: if (page.scheme == "https") 443 else 80
+                if (login.port != pagePort) return null
+            }
+            val saved = login.host.removePrefix("www.")
+            val visited = page.host.removePrefix("www.")
+            if (saved == visited) return 2
+            val subdomainAllowed = saved.contains('.') && !login.isIpOrLocal
+            if (subdomainAllowed && visited.length > saved.length && visited.endsWith(".$saved")) return 1
+            return null
+        }
     }
+
+    val isIpOrLocal: Boolean
+        get() = host.startsWith("[") || host == "localhost" || host.endsWith(".localhost") ||
+            host.split('.').all { part -> part.isNotEmpty() && part.all { it in '0'..'9' } }
 }
 
 data class GeneratorOptions(

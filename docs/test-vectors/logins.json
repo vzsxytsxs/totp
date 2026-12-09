@@ -1,0 +1,321 @@
+{
+ "comment": "Website matching and password check rules shared by the Windows and Android apps.",
+ "matching": [
+  {
+   "login": "https://github.com",
+   "page": "https://github.com/login",
+   "score": 2
+  },
+  {
+   "login": "github.com",
+   "page": "https://github.com/login",
+   "score": 2
+  },
+  {
+   "login": "https://www.github.com",
+   "page": "https://github.com/",
+   "score": 2
+  },
+  {
+   "login": "github.com",
+   "page": "https://www.github.com/",
+   "score": 2
+  },
+  {
+   "login": "google.com",
+   "page": "https://accounts.google.com/signin",
+   "score": 1
+  },
+  {
+   "login": "github.com",
+   "page": "https://github.com.evil.net/",
+   "score": null
+  },
+  {
+   "login": "github.com",
+   "page": "https://evilgithub.com/",
+   "score": null
+  },
+  {
+   "login": "accounts.google.com",
+   "page": "https://google.com/",
+   "score": null
+  },
+  {
+   "login": "accounts.google.com",
+   "page": "https://mail.google.com/",
+   "score": null
+  },
+  {
+   "login": "https://bank.com",
+   "page": "http://bank.com/",
+   "score": null
+  },
+  {
+   "login": "bank.com",
+   "page": "http://bank.com/",
+   "score": null
+  },
+  {
+   "login": "http://old.site",
+   "page": "http://old.site/",
+   "score": 2
+  },
+  {
+   "login": "http://old.site",
+   "page": "https://old.site/",
+   "score": 2
+  },
+  {
+   "login": "192.168.0.1",
+   "page": "http://192.168.0.1/admin",
+   "score": 2
+  },
+  {
+   "login": "192.168.0.1",
+   "page": "http://10.192.168.0.1/",
+   "score": null
+  },
+  {
+   "login": "localhost:8080",
+   "page": "http://localhost:8080/",
+   "score": 2
+  },
+  {
+   "login": "localhost:8080",
+   "page": "http://localhost:3000/",
+   "score": null
+  },
+  {
+   "login": "https://example.com:443",
+   "page": "https://example.com/",
+   "score": 2
+  },
+  {
+   "login": "https://example.com:8443",
+   "page": "https://example.com/",
+   "score": null
+  },
+  {
+   "login": "example.com",
+   "page": "https://example.com:8443/",
+   "score": 2
+  },
+  {
+   "login": "com",
+   "page": "https://github.com/",
+   "score": null
+  },
+  {
+   "login": "github.com",
+   "page": "chrome://settings",
+   "score": null
+  },
+  {
+   "login": "github.com",
+   "page": "file:///C:/github.com/x.html",
+   "score": null
+  },
+  {
+   "login": "ftp://github.com",
+   "page": "https://github.com/",
+   "score": null
+  },
+  {
+   "login": "",
+   "page": "https://github.com/",
+   "score": null
+  }
+ ],
+ "health": [
+  {
+   "username": "ana@example.com",
+   "url": "https://github.com",
+   "password": "Tr0ub4dor&3xyz!",
+   "expect": []
+  },
+  {
+   "username": "ana",
+   "url": "example.com",
+   "password": "",
+   "expect": []
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "x7k",
+   "expect": [
+    "short"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "12345678",
+   "expect": [
+    "common"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "123456",
+   "expect": [
+    "short",
+    "common"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "87654321",
+   "expect": [
+    "common"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "abcdefgh",
+   "expect": [
+    "common"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "aaaaaaaaaaaa",
+   "expect": [
+    "common"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "Password",
+   "expect": [
+    "common"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "senha123",
+   "expect": [
+    "common"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "qwerty2024",
+   "expect": [
+    "common"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "2024",
+   "expect": [
+    "short"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "kdjfhgksla",
+   "expect": [
+    "simple"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "5829174630",
+   "expect": [
+    "simple"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "kdjfhgkslaqp",
+   "expect": []
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "kdjfhgksl4",
+   "expect": []
+  },
+  {
+   "username": "",
+   "url": "https://www.github.com/login",
+   "password": "MyGithub#2024",
+   "expect": [
+    "name"
+   ]
+  },
+  {
+   "username": "carlos.silva@mail.com",
+   "url": "bank.example.org",
+   "password": "carlos-1987-xk",
+   "expect": []
+  },
+  {
+   "username": "carlos.silva@mail.com",
+   "url": "bank.example.org",
+   "password": "xkcarlos.silva99",
+   "expect": [
+    "name"
+   ]
+  },
+  {
+   "username": "bob",
+   "url": "192.168.0.1",
+   "password": "bob12345!",
+   "expect": []
+  },
+  {
+   "username": "a",
+   "url": "one.com",
+   "password": "same-Password-77",
+   "expect": [
+    "reused"
+   ]
+  },
+  {
+   "username": "b",
+   "url": "two.com",
+   "password": "same-Password-77",
+   "expect": [
+    "reused"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "ação",
+   "expect": [
+    "short"
+   ]
+  },
+  {
+   "username": "",
+   "url": "a.com",
+   "password": "çççççççç",
+   "expect": [
+    "common"
+   ]
+  },
+  {
+   "username": "",
+   "url": "https://accounts.google.com",
+   "password": "accounts!Zq9",
+   "expect": [
+    "name"
+   ]
+  }
+ ]
+}

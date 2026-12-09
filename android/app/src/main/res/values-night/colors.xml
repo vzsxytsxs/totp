@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background">#FF111318</color>
+    <color name="autofill_text">#FFE4E2E6</color>
+    <color name="autofill_text_secondary">#FFA9A8B0</color>
 </resources>

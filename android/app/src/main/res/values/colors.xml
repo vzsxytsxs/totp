@@ -2,4 +2,6 @@
 <resources>
     <color name="window_background">#FFFBFCFF</color>
     <color name="ic_launcher_background">#FF000000</color>
+    <color name="autofill_text">#FF1B1B1F</color>
+    <color name="autofill_text_secondary">#FF5E5E66</color>
 </resources>

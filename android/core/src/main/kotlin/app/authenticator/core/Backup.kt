@@ -172,3 +172,19 @@ object Backup {
 
     private fun corrupt(why: String) = BackupException(Failure.CORRUPT, "The file is damaged: $why")
 }
+
+/** Names and rotation of the files written by the automatic backup (the same in the Windows app). */
+object AutoBackupFiles {
+    /** How many daily files are kept. */
+    const val KEEP = 7
+    private val pattern = Regex("""authenticator-auto-backup-\d{4}-\d{2}-\d{2}\.json""")
+
+    /** [date] is an ISO date such as 2026-03-09: one file per day, replaced on every change. */
+    fun name(date: String) = "authenticator-auto-backup-$date.json"
+
+    fun isName(name: String) = pattern.matches(name)
+
+    /** The backup files to delete so that only the newest [keep] stay. Other files are never touched. */
+    fun expired(names: Collection<String>, keep: Int = KEEP): List<String> =
+        names.filter(::isName).distinct().sortedDescending().drop(keep)
+}

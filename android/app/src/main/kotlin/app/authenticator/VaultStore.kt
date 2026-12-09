@@ -18,8 +18,11 @@ import javax.crypto.spec.GCMParameterSpec
 
 class VaultException(message: String) : Exception(message)
 
-/** Everything kept in the vault: 2FA accounts and saved website logins. */
-class VaultData(val accounts: List<Account>, val logins: List<Login>)
+/**
+ * Everything kept in the vault: 2FA accounts, saved website logins and the
+ * password of the automatic backup (empty when that is off).
+ */
+class VaultData(val accounts: List<Account>, val logins: List<Login>, val backupPassword: String = "")
 
 /**
  * Accounts and logins stored in the app's private files, encrypted with AES-256-GCM using
@@ -57,6 +60,7 @@ class VaultStore(context: Context) {
             return VaultData(
                 accounts = (0 until entries.length()).map { Account.fromJson(entries.getJSONObject(it)) },
                 logins = (0 until logins.length()).map { Login.fromJson(logins.getJSONObject(it)) },
+                backupPassword = json.optString("backup_password"),
             )
         } finally {
             plaintext.fill(0)
@@ -64,14 +68,15 @@ class VaultStore(context: Context) {
     }
 
     @Synchronized
-    fun save(accounts: List<Account>, logins: List<Login>) {
+    fun save(accounts: List<Account>, logins: List<Login>, backupPassword: String = "") {
         val entries = JSONArray()
         accounts.forEach { entries.put(it.toJson()) }
         val loginArray = JSONArray()
         logins.forEach { loginArray.put(it.toJson()) }
         // Older versions read only "entries" and ignore the rest.
-        val plaintext = JSONObject().put("version", 1).put("entries", entries).put("logins", loginArray)
-            .toString().toByteArray(Charsets.UTF_8)
+        val json = JSONObject().put("version", 1).put("entries", entries).put("logins", loginArray)
+        if (backupPassword.isNotEmpty()) json.put("backup_password", backupPassword)
+        val plaintext = json.toString().toByteArray(Charsets.UTF_8)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key(create = true))
         cipher.updateAAD(AAD)
@@ -129,7 +134,14 @@ data class AppSettings(
     val lockDelaySeconds: Int = 30,
     val blockScreenshots: Boolean = true,
     val clearClipboard: Boolean = true,
+    /** "en" or "pt". */
+    val language: String = "en",
+    /** Folder (a document tree address) of the automatic backup; empty when it is off. */
+    val backupFolder: String = "",
 )
+
+/** When the automatic backup last ran ([time] in milliseconds, 0 = never) and why it failed, if it did. */
+data class BackupStatus(val time: Long = 0, val error: String = "")
 
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -139,7 +151,29 @@ class SettingsStore(context: Context) {
         lockDelaySeconds = prefs.getInt("lock_delay", 30),
         blockScreenshots = prefs.getBoolean("block_screenshots", true),
         clearClipboard = prefs.getBoolean("clear_clipboard", true),
+        language = prefs.getString("language", "en") ?: "en",
+        backupFolder = prefs.getString("backup_folder", "") ?: "",
     )
+
+    /** A change was saved that the automatic backup has not written yet. */
+    var backupPending: Boolean
+        get() = prefs.getBoolean("backup_pending", false)
+        set(value) {
+            if (value != backupPending) prefs.edit().putBoolean("backup_pending", value).apply()
+        }
+
+    var backupStatus: BackupStatus
+        get() = BackupStatus(prefs.getLong("backup_time", 0), prefs.getString("backup_error", "") ?: "")
+        set(value) {
+            prefs.edit().putLong("backup_time", value.time).putString("backup_error", value.error).apply()
+        }
+
+    /** Whether any login is saved: lets the autofill service stay quiet without opening the vault. */
+    var hasLogins: Boolean
+        get() = prefs.getBoolean("has_logins", false)
+        set(value) {
+            if (value != hasLogins) prefs.edit().putBoolean("has_logins", value).apply()
+        }
 
     fun save(s: AppSettings) {
         prefs.edit()
@@ -147,6 +181,8 @@ class SettingsStore(context: Context) {
             .putInt("lock_delay", s.lockDelaySeconds)
             .putBoolean("block_screenshots", s.blockScreenshots)
             .putBoolean("clear_clipboard", s.clearClipboard)
+            .putString("language", s.language)
+            .putString("backup_folder", s.backupFolder)
             .apply()
     }
 }

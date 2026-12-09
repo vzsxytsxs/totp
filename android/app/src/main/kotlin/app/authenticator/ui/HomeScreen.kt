@@ -100,6 +100,7 @@ fun HomeScreen(
     onManual: () -> Unit,
     onRestore: () -> Unit,
     onExport: () -> Unit,
+    onPasswordCheck: () -> Unit,
     onSettings: () -> Unit,
     onLock: () -> Unit,
 ) {
@@ -172,6 +173,9 @@ fun HomeScreen(
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(text = { Text("Export / transfer") }, onClick = { menu = false; onExport() })
                                 DropdownMenuItem(text = { Text("Restore backup file") }, onClick = { menu = false; onRestore() })
+                                if (logins.isNotEmpty()) {
+                                    DropdownMenuItem(text = { Text("Password check") }, onClick = { menu = false; onPasswordCheck() })
+                                }
                                 DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; onSettings() })
                             }
                         }
