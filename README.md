@@ -179,7 +179,7 @@ no lugar do Windows Hello.
 3. Para entrar, escolha a opção de passkey do site e confirme na janela do Authenticator.
 
 - **Tools** → **Passkeys…** lista e exclui as passkeys. Elas entram no backup (manual e automático).
-- Enquanto a opção está ligada, o navegador não usa as passkeys do celular, do Windows Hello ou de chave USB. Para usar uma dessas, clique em **Other passkey** na janela do Authenticator e comece de novo no site em até 2 minutos.
+- Enquanto a opção está ligada, o navegador não usa as passkeys do celular, do Windows Hello ou de chave USB. Para usar uma dessas, clique em **Other passkey** na janela do Authenticator e comece de novo no site em até 1 minuto. Nesse minuto os sites podem dizer que este PC não aceita passkeys; clicar no ícone da extensão encerra a pausa na hora.
 - O app do Android ainda não usa passkeys e as ignora ao restaurar um backup. Guarde os backups feitos no Windows.
 - **Vindo do KOS Keys?** Na extensão KOS Keys, clique em salvar backup. No app, use **File** → **Restore backup…**, escolha esse arquivo (`kos-keys-AAAA-MM-DD.json`) e digite a senha mestra do KOS Keys. As passkeys continuam valendo nos sites. Depois desligue ou remova o KOS Keys: os dois não podem receber os pedidos do navegador ao mesmo tempo.
 - Só funciona no navegador, não em outros programas.

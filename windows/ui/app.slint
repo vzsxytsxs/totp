@@ -2171,7 +2171,7 @@ component PasskeyDialog inherits DialogFrame {
     }
     if App.passkey-problem == "" && App.passkey-creating: Hint { text: @tr("The passkey is saved in Authenticator, encrypted, and goes into your backups."); }
     if App.passkey-problem == "" && App.passkey-ask-pin: PasskeyPin { text <=> root.pin; accepted => { root.submit(); } }
-    if !App.passkey-creating && App.passkey-problem != "": Hint { text: @tr("To use a passkey of your phone, Windows Hello or a USB key, click \"Other passkey\" and start again on the website within 2 minutes."); }
+    if !App.passkey-creating && App.passkey-problem != "": Hint { text: @tr("To use a passkey of your phone, Windows Hello or a USB key, click \"Other passkey\" and start again on the website within 1 minute."); }
     Messages { }
     DialogButtons {
         Button { text: @tr("Other passkey"); clicked => { App.passkey-elsewhere(); } }

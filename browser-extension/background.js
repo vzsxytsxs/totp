@@ -1,7 +1,7 @@
 // Service worker: the Ctrl+Shift+U shortcut, unlocking the app for the popup,
 // and offering to save a login that is not in the app yet.
 import { loadLang, t } from "./i18n.js";
-import { startPasskeys, syncPasskeys } from "./passkeys.js";
+import { resumePasskeys, startPasskeys } from "./passkeys.js";
 import { AppError, detectFields, explain, fillLogin, request, showMessage, webPage } from "./protocol.js";
 
 /** Ctrl+Shift+U: fill the login (or only the 2FA code) on the current page. */
@@ -247,10 +247,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.cmd === "sync-passkeys") {
-    chrome.storage.session
-      .remove("passkeysPaused")
-      .then(syncPasskeys)
-      .then((problem) => sendResponse({ problem }));
+    resumePasskeys().then((problem) => sendResponse({ problem }));
     return true;
   }
   if (message && message.cmd === "unlock") {

@@ -155,6 +155,8 @@ $("save-open").addEventListener("click", openSave);
 $("save").addEventListener("submit", submitSave);
 $("save-cancel").addEventListener("click", () => refresh());
 await loadLang();
+// Opening the popup ends the pause of "Other passkey".
+chrome.runtime.sendMessage({ cmd: "sync-passkeys" }).catch(() => {});
 localize();
 onLangChange(() => localize());
 refresh();

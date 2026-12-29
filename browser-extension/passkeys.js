@@ -3,12 +3,15 @@
 // to the app. The app asks the user, keeps the private keys and signs.
 //
 // While this is on, the browser does not use its own passkeys (Windows Hello,
-// phone, USB key). "Other passkey" in the app gives them back for two minutes.
+// phone, USB key). "Other passkey" in the app gives them back for one minute. Meanwhile websites are told that this PC has
+// no passkeys of its own, so it must never last longer than needed.
 import { AppError, randomId, request } from "./protocol.js";
 
 /** Optional: only for the button below. */
 export const BUTTON_SITES = ["https://www.roblox.com/*"];
-const PAUSE = 2 * 60 * 1000;
+const PAUSE = 60 * 1000;
+/** Version of this code; a test keeps it equal to the manifest. */
+const VERSION = "2.2.1";
 const ALARM = "passkeys-resume";
 /** Website request -> id of the request in the app, to cancel it. */
 const open = new Map();
@@ -43,12 +46,22 @@ export async function syncPasskeys() {
   }
 }
 
+/** Ends the pause (the minute is over, or the user wants Authenticator back). */
+export async function resumePasskeys() {
+  await chrome.alarms.clear(ALARM);
+  await chrome.storage.session.remove("passkeysPaused");
+  const problem = await syncPasskeys();
+  await badge("");
+  return problem;
+}
+
 /** Gives passkeys back to the browser for a while. */
 async function pause() {
   const until = Date.now() + PAUSE;
   await chrome.storage.session.set({ passkeysPaused: until });
   await chrome.alarms.create(ALARM, { when: until });
   await syncPasskeys();
+  await badge("II");
 }
 
 async function badge(text) {
@@ -77,11 +90,8 @@ async function answer(kind, { requestId, requestDetailsJson }) {
     result = { error: { name: SITE_ERRORS[code] || "NotAllowedError", message: "Authenticator: " + (code || "failed") } };
     if (code === "elsewhere") after = pause;
     else if (!SITE_ERRORS[code] && !ENDED.includes(code)) {
-      // The app cannot be reached: do not leave the user without any passkey.
-      after = async () => {
-        await badge("!");
-        await pause();
-      };
+      // The app cannot be reached: the popup says why. Stay on, so it works again as soon as the app does.
+      after = () => badge("!");
     }
   } finally {
     open.delete(requestId);
@@ -105,12 +115,23 @@ function listen() {
   proxy.onRequestCanceled.addListener(cancelled);
 }
 
+/** The app updates the files of the extension, but the browser may keep running the old worker. */
+async function reloadIfOld() {
+  const { version } = chrome.runtime.getManifest();
+  if (version === VERSION) return;
+  const { reloadedFor } = await chrome.storage.local.get("reloadedFor");
+  if (reloadedFor === version) return; // Once is enough: never in a loop.
+  await chrome.storage.local.set({ reloadedFor: version });
+  chrome.runtime.reload();
+}
+
 /** Called once when the worker starts. */
 export function startPasskeys() {
   listen();
   chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === ALARM) syncPasskeys();
+    if (alarm.name === ALARM) resumePasskeys();
   });
   // The browser forgets the attachment when it closes.
   syncPasskeys();
+  reloadIfOld();
 }

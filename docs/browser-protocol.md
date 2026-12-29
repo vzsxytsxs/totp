@@ -30,7 +30,7 @@ message gets exactly one answer, in order.
 
 | `type` | Fields | Answer |
 | --- | --- | --- |
-| `ping` | – | Answered by the host itself: `{"type":"pong","version":"2.2.0","protocol":1}`. |
+| `ping` | – | Answered by the host itself: `{"type":"pong","version":"2.2.1","protocol":1}`. |
 | `pair` | `client`, `name`, `key` | `{"type":"paired"}` once the user clicks **Allow** in the app, which shows the same code as the extension. |
 | `request` | `client`, `nonce`, `data`, `wait` | `{"type":"response","nonce":…,"data":…}` (encrypted). |
 
@@ -118,8 +118,8 @@ use the `rpId`. The extension needs no access to the pages for this.
   `none` and the signature counter stays 0, as usual for passkeys that are
   backed up.
 - Errors: `denied`, `exists` (InvalidStateError), `unsupported`,
-  `not-allowed`, `elsewhere`. For `elsewhere` ("Other passkey"), and when the
-  app cannot be reached, the extension detaches for 2 minutes, so the browser
+  `not-allowed`, `elsewhere`. For `elsewhere` ("Other passkey") the
+  extension detaches for 1 minute, so the browser
   uses its own passkeys (Windows Hello, phone, USB key).
 - Requests with `mediation: "conditional"` (a passkey suggested in the user
   name field) are never handed to extensions. On `www.roblox.com`, whose
