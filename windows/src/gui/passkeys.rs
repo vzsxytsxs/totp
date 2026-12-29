@@ -86,6 +86,9 @@ pub fn prepare(ui: &AppWindow, s: &State) {
         match r.problem {
             None => String::new(),
             Some("exists") => tr!("This account already has a passkey in Authenticator. You do not need another one."),
+            Some(_) if r.options.wants_another(saved) => tr!(
+                "The website is asking for another passkey of this account, not the one saved here. It may be on your phone. Websites do this, for example, to approve a new passkey with an older one."
+            ),
             Some(_) => tr!("There is no passkey for this website in Authenticator."),
         }
         .into(),

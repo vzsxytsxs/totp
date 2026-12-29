@@ -20,6 +20,9 @@ const ES256: i64 = -7;
 /// User present, user verified (the PIN), may be backed up, is backed up.
 const FLAGS: u8 = 0x01 | 0x04 | 0x08 | 0x10;
 const HAS_CREDENTIAL: u8 = 0x40;
+/// Model id (AAGUID) of this app, faf492f4-0b3e-43d2-a75f-b2946e13565f. With zeros, websites
+/// guess a name: Google calls the passkey "iCloud Keychain".
+const MODEL_ID: [u8; 16] = 0xfaf492f40b3e43d2a75fb2946e13565f_u128.to_be_bytes();
 /// DER header of a P-256 public key; the 65-byte point follows.
 const SPKI_HEADER: [u8; 26] = [
     0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce,
@@ -132,6 +135,11 @@ impl Options {
         passkeys.iter().any(|p| p.rp_id == self.site() && self.exclude_credentials.iter().any(|c| c.id == p.id))
     }
 
+    /// There are passkeys of this website here, but it asked for other ones.
+    pub fn wants_another(&self, passkeys: &[Passkey]) -> bool {
+        self.matching(passkeys).is_empty() && passkeys.iter().any(|p| p.rp_id == self.site())
+    }
+
     /// The passkeys that can answer this sign-in.
     pub fn matching<'a>(&self, passkeys: &'a [Passkey]) -> Vec<&'a Passkey> {
         passkeys
@@ -209,7 +217,7 @@ pub fn create(options: &Options, now: i64) -> Option<(Passkey, Value)> {
     let point = point.as_bytes(); // 04 || x || y
 
     let mut auth = authenticator_data(options.site(), FLAGS | HAS_CREDENTIAL);
-    auth.extend([0; 16]); // no model id
+    auth.extend(MODEL_ID);
     auth.extend((id.len() as u16).to_be_bytes());
     auth.extend(id);
     // COSE key {1: 2, 3: -7, -1: 1, -2: x, -3: y}
@@ -336,6 +344,9 @@ mod tests {
         let mut value = options("https://a.com", "a.com");
         value["excludeCredentials"] = json!([{ "type": "public-key", "id": two.id }]);
         assert!(Options::parse(&value).unwrap().already_has(&all));
+        assert!(!create_options.wants_another(&all));
+        value["allowCredentials"] = json!([{ "type": "public-key", "id": "c29tZSBvdGhlciBvbmU" }]);
+        assert!(Options::parse(&value).unwrap().wants_another(&all));
         value["pubKeyCredParams"] = json!([{ "type": "public-key", "alg": -257 }]);
         assert!(!Options::parse(&value).unwrap().supported());
         assert!(Passkey { key: Password::new("AAAA"), ..one }.validate().is_err());

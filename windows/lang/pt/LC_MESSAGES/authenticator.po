@@ -1386,3 +1386,6 @@ msgstr "Sem a passkey você não consegue mais entrar com ela. Confira antes se 
 
 msgid "A backup file of the KOS Keys extension works too: enter its master password."
 msgstr "Um arquivo de backup da extensão KOS Keys também funciona: digite a senha mestra dela."
+
+msgid "The website is asking for another passkey of this account, not the one saved here. It may be on your phone. Websites do this, for example, to approve a new passkey with an older one."
+msgstr "O site está pedindo outra passkey desta conta, não a que está salva aqui. Ela pode estar no seu celular. Os sites fazem isso, por exemplo, para aprovar uma passkey nova com uma antiga."
