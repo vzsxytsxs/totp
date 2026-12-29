@@ -60,6 +60,23 @@
         </div>
       </div>
 
+      <h2 data-t>Passkeys</h2>
+      <div class="card">
+        <label class="check">
+          <input type="checkbox" id="passkeys" />
+          <span data-t>Use passkeys from Authenticator</span>
+        </label>
+        <div class="dim" data-t>
+          When a website asks for a passkey, the Authenticator window opens to create it or to sign in. The passkeys stay
+          encrypted in the app on this PC.
+        </div>
+        <div class="dim" data-t>
+          While this is on, the browser does not use passkeys of your phone, Windows Hello or a USB key. To use one of
+          those, click "Other passkey" in the Authenticator window, or turn this off.
+        </div>
+        <div id="passkeys-error" class="error"></div>
+      </div>
+
       <h2 data-t>How to use it</h2>
       <ul>
         <li data-t>On a login page, click the Authenticator button in the toolbar and choose the login.</li>

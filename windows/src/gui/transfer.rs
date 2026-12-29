@@ -118,6 +118,8 @@ fn open_export(ui: &AppWindow) {
         let Some(vault) = s.vault.as_ref() else {
             return false;
         };
+        app(ui).set_export_passkey_count(vault.passkeys.len() as i32);
+        app(ui).set_export_passkeys(true);
         let codes: Vec<PickRow> = vault
             .entries
             .iter()
@@ -251,8 +253,13 @@ fn export_backup(ui: &AppWindow, password: Zeroizing<String>, confirm: &str) {
     if *password != confirm {
         return report(ui, true, tr!("The two passwords do not match."));
     }
-    let (accounts, logins) = with_state(|s| selection(s));
-    if accounts.is_empty() && logins.is_empty() {
+    let with_passkeys = app(ui).get_export_passkeys();
+    let (accounts, logins, passkeys) = with_state(|s| {
+        let (accounts, logins) = selection(s);
+        let passkeys = s.vault.as_ref().filter(|_| with_passkeys).map(|v| v.passkeys.clone()).unwrap_or_default();
+        (accounts, logins, passkeys)
+    });
+    if accounts.is_empty() && logins.is_empty() && passkeys.is_empty() {
         return report(ui, true, tr!("Select something to export."));
     }
     let Some(path) = dialogs::save_backup(
@@ -264,13 +271,20 @@ fn export_backup(ui: &AppWindow, password: Zeroizing<String>, confirm: &str) {
     set_busy(ui, &tr!("Encrypting backup…"));
     let weak = ui.as_weak();
     std::thread::spawn(move || {
-        let result = backup::create(&accounts, &logins, &password)
+        let result = backup::create(&accounts, &logins, &passkeys, &password)
             .and_then(|contents| std::fs::write(&path, contents).map_err(|e| e.to_string()));
-        let what = match (accounts.len(), logins.len()) {
-            (a, 0) => count(a, "1 2FA code", "{} 2FA codes"),
-            (0, l) => plural(l, "password", "passwords"),
-            (a, l) => tr!("{} and {}", count(a, "1 2FA code", "{} 2FA codes"), plural(l, "password", "passwords")),
-        };
+        let mut parts = Vec::new();
+        if !accounts.is_empty() {
+            parts.push(count(accounts.len(), "1 2FA code", "{} 2FA codes"));
+        }
+        if !logins.is_empty() {
+            parts.push(plural(logins.len(), "password", "passwords"));
+        }
+        if !passkeys.is_empty() {
+            parts.push(count(passkeys.len(), "1 passkey", "{} passkeys"));
+        }
+        let last = parts.pop().unwrap_or_default();
+        let what = if parts.is_empty() { last } else { tr!("{} and {}", parts.join(", "), last) };
         let _ = weak.upgrade_in_event_loop(move |ui| {
             app(&ui).set_busy(false);
             match result {
@@ -312,14 +326,15 @@ fn restore_password(ui: &AppWindow, password: Zeroizing<String>) {
                 Ok(contents) => {
                     with_state(|s| s.pending_backup = None);
                     let invalid = contents.invalid;
-                    if contents.accounts.is_empty() && contents.logins.is_empty() && invalid == 0 {
+                    if contents.accounts.is_empty() && contents.logins.is_empty() && contents.passkeys.is_empty() && invalid == 0 {
                         return report(&ui, true, tr!("The backup is empty."));
                     }
                     let text = with_state(|s| {
                         let vault = s.vault.as_mut()?;
                         let (accounts_before, logins_before) = (vault.entries.len(), vault.logins.len());
-                        let result =
+                        let mut result =
                             merge::merge(&mut vault.entries, &mut vault.logins, contents.accounts, contents.logins);
+                        merge::merge_passkeys(&mut vault.passkeys, contents.passkeys, &mut result);
                         let new_accounts = vault.entries.len() - accounts_before;
                         let new_logins = vault.logins.len() - logins_before;
                         for _ in 0..new_accounts {

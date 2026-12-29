@@ -12,6 +12,7 @@ pub mod login;
 pub mod merge;
 pub mod migration;
 pub mod otp;
+pub mod passkey;
 pub mod platform;
 pub mod prefs;
 pub mod qr;

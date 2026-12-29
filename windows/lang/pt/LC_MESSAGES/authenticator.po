@@ -1320,3 +1320,66 @@ msgstr "O arquivo de dados está danificado: {}"
 
 msgid "unknown file header"
 msgstr "cabeçalho de arquivo desconhecido"
+
+msgid "Added 1 passkey."
+msgstr "1 passkey adicionada."
+
+msgid "Added {} passkeys."
+msgstr "{} passkeys adicionadas."
+
+msgid "This passkey is damaged"
+msgstr "Esta passkey está danificada"
+
+msgid "1 passkey"
+msgstr "1 passkey"
+
+msgid "{} passkeys"
+msgstr "{} passkeys"
+
+msgid "This account already has a passkey in Authenticator. You do not need another one."
+msgstr "Esta conta já tem uma passkey no Authenticator. Você não precisa de outra."
+
+msgid "There is no passkey for this website in Authenticator."
+msgstr "Não há passkey deste site no Authenticator."
+
+msgid "Passkey for {} saved."
+msgstr "Passkey de {} salva."
+
+msgid "Passkey deleted. Remove it in the settings of the website too."
+msgstr "Passkey excluída. Remova também nas configurações do site."
+
+msgid "Passkeys ({})"
+msgstr "Passkeys ({})"
+
+msgid "Passkeys…"
+msgstr "Passkeys…"
+
+msgid "Passkeys"
+msgstr "Passkeys"
+
+msgid "Create a passkey?"
+msgstr "Criar uma passkey?"
+
+msgid "Sign in with a passkey?"
+msgstr "Entrar com uma passkey?"
+
+msgid "The passkey is saved in Authenticator, encrypted, and goes into your backups."
+msgstr "A passkey fica guardada no Authenticator, criptografada, e entra nos seus backups."
+
+msgid "To use a passkey of your phone, Windows Hello or a USB key, click \"Other passkey\" and start again on the website within 2 minutes."
+msgstr "Para usar uma passkey do celular, do Windows Hello ou de uma chave USB, clique em \"Outra passkey\" e comece de novo no site em até 2 minutos."
+
+msgid "Other passkey"
+msgstr "Outra passkey"
+
+msgid "Sign in"
+msgstr "Entrar"
+
+msgid "Websites create passkeys here through the browser extension: turn on \"Use passkeys from Authenticator\" in its settings, then add a passkey in the security settings of the website."
+msgstr "Os sites criam passkeys aqui pela extensão do navegador: ligue \"Usar as passkeys do Authenticator\" nas configurações dela e adicione uma passkey nas configurações de segurança do site."
+
+msgid "No passkeys yet."
+msgstr "Nenhuma passkey ainda."
+
+msgid "Without the passkey you can no longer sign in with it. Make sure the website has another way in first."
+msgstr "Sem a passkey você não consegue mais entrar com ela. Confira antes se o site tem outra forma de entrar."

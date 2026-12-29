@@ -153,13 +153,10 @@ jobs:
           SIGNED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         run: |
           cat > notes.md <<'EOF'
-          ## What's new in 2.1
+          ## What's new in 2.2
 
-          - **Autofill on Android**: the app can fill in your user names, passwords and 2FA codes in other apps and in browsers (Settings → Autofill). With the app lock on, nothing is filled in without your fingerprint, face or screen lock.
-          - **Automatic backup** (Android and Windows): an encrypted copy of everything, written to a folder you choose a few seconds after every change. One file per day, the newest 7 are kept. Point it at a folder your sync program copies, or a USB drive; the app itself still never uses the internet.
-          - **Password check** (Android and Windows): lists passwords that are weak, very common or used for more than one login. Checked on your device; nothing is sent anywhere.
-          - **The browser extension can offer to save logins**: after you sign in with a login that is not in the app yet, a small card asks whether to save it (or to update a changed password). Off by default; turn it on in the extension's settings.
-          - **Portuguese**: both apps and the extension can be switched to Portuguese in the settings. English stays the default.
+          - **Passkeys** (Windows): when a website asks for a passkey, the Authenticator window opens to create it or to sign in, protected by your PIN. Passkeys are stored encrypted in the app and included in backups. Off by default; turn it on in the settings of the browser extension. The Android app does not use passkeys yet and leaves them out when it restores a backup.
+          - After updating, reload the extension once in the browser's extensions page.
 
           ## Downloads
 

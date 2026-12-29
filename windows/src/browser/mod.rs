@@ -112,6 +112,9 @@ pub struct Request {
     pub title: String,
     pub username: String,
     pub password: Password,
+    /// Passkeys: the website's request, and the request to cancel.
+    pub options: serde_json::Value,
+    pub target: String,
 }
 
 #[derive(Debug, Serialize)]

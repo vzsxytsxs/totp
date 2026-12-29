@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use authenticator::login::Login;
 use authenticator::otp::{self, Account};
+use authenticator::passkey::Passkey;
 use authenticator::{autobackup as files, backup, platform, tr};
 use slint::ComponentHandle;
 use zeroize::Zeroizing;
@@ -19,6 +20,7 @@ const DELAY: Duration = Duration::from_secs(5);
 struct Job {
     accounts: Vec<Account>,
     logins: Vec<Login>,
+    passkeys: Vec<Passkey>,
     password: Zeroizing<String>,
     folder: PathBuf,
     /// Identifies the contents, so the same thing is not written twice.
@@ -32,17 +34,18 @@ fn is_on(s: &State) -> bool {
 fn job(s: &State) -> Option<Job> {
     let vault = s.vault.as_ref()?;
     // An empty list is never written over a good backup.
-    if !is_on(s) || (vault.entries.is_empty() && vault.logins.is_empty()) {
+    if !is_on(s) || (vault.entries.is_empty() && vault.logins.is_empty() && vault.passkeys.is_empty()) {
         return None;
     }
     let settings = &vault.settings;
     let mut hasher = DefaultHasher::new();
-    serde_json::to_vec(&(&vault.entries, &vault.logins)).ok()?.hash(&mut hasher);
+    serde_json::to_vec(&(&vault.entries, &vault.logins, &vault.passkeys)).ok()?.hash(&mut hasher);
     settings.backup_folder.hash(&mut hasher);
     settings.backup_password.hash(&mut hasher);
     Some(Job {
         accounts: vault.entries.clone(),
         logins: vault.logins.clone(),
+        passkeys: vault.passkeys.clone(),
         password: Zeroizing::new(settings.backup_password.clone()),
         folder: PathBuf::from(&settings.backup_folder),
         fingerprint: hasher.finish(),
@@ -50,7 +53,7 @@ fn job(s: &State) -> Option<Job> {
 }
 
 fn write(job: &Job) -> Result<(), String> {
-    let contents = backup::create(&job.accounts, &job.logins, &job.password)?;
+    let contents = backup::create(&job.accounts, &job.logins, &job.passkeys, &job.password)?;
     files::write(&job.folder, &contents, &platform::local_date(otp::now_unix() as i64)).map(|_| ())
 }
 

@@ -39,6 +39,7 @@ mod browser;
 mod check;
 mod codes;
 mod logins;
+mod passkeys;
 mod session;
 mod transfer;
 mod window;
@@ -190,6 +191,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     browser::wire(&ui);
     autobackup::wire(&ui);
     check::wire(&ui);
+    passkeys::wire(&ui);
 
     platform::refresh_autostart();
     browser::start(&ui);
@@ -309,6 +311,7 @@ pub fn report(ui: &AppWindow, error: bool, text: impl Into<String>) {
         | Dialog::Restore
         | Dialog::Settings
         | Dialog::Backup
+        | Dialog::Passkey
         | Dialog::Browser => {
             if error {
                 a.set_dialog_info("".into());
@@ -348,6 +351,7 @@ pub fn close_dialog(ui: &AppWindow) {
         Dialog::Qr => a.set_qr_images(ModelRc::default()),
         Dialog::Generator => a.set_gen_result("".into()),
         Dialog::Backup => a.set_backup_password_shown("".into()),
+        Dialog::Passkeys => a.set_passkey_rows(ModelRc::default()),
         Dialog::Check => a.set_check_rows(ModelRc::default()),
         _ => {}
     }

@@ -74,6 +74,13 @@ const PT = {
   "The permission was not given, so this stays off.": "A permissão não foi dada, então isto continua desligado.",
   "Never asked on: {0}": "Nunca perguntar em: {0}",
   "Ask again on these sites": "Voltar a perguntar nesses sites",
+  Passkeys: "Passkeys",
+  "Use passkeys from Authenticator": "Usar as passkeys do Authenticator",
+  "When a website asks for a passkey, the Authenticator window opens to create it or to sign in. The passkeys stay encrypted in the app on this PC.":
+    "Quando um site pede uma passkey, a janela do Authenticator abre para criá-la ou para entrar. As passkeys ficam criptografadas no app deste PC.",
+  'While this is on, the browser does not use passkeys of your phone, Windows Hello or a USB key. To use one of those, click "Other passkey" in the Authenticator window, or turn this off.':
+    'Enquanto isto está ligado, o navegador não usa passkeys do celular, do Windows Hello ou de uma chave USB. Para usar uma dessas, clique em "Outra passkey" na janela do Authenticator, ou desligue isto.',
+  "The browser does not hand over its passkey requests: {0}": "O navegador não está repassando os pedidos de passkey: {0}",
   "How to use it": "Como usar",
   "On a login page, click the Authenticator button in the toolbar and choose the login.":
     "Em uma página de login, clique no botão do Authenticator na barra de ferramentas e escolha o login.",

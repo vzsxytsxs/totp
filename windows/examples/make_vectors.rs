@@ -48,7 +48,7 @@ fn main() {
     ];
     write(
         "backup-v2-from-windows.json",
-        backup::create_with_params(&accounts, &logins, "senha forte do windows 2.0 ✓", &params).unwrap(),
+        backup::create_with_params(&accounts, &logins, &[], "senha forte do windows 2.0 ✓", &params).unwrap(),
     );
 }
 

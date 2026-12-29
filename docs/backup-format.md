@@ -102,6 +102,21 @@ backup (and ignore the rest):
 | `otp`      | `id` of the linked 2FA account in `entries`, or absent        |
 | `created`, `modified` | unix seconds                                       |
 
+### Added in app version 2.2
+
+* `passkeys`: optional list of WebAuthn passkeys (P-256). Binary values are
+  base64url without padding. **The Android app does not read this field yet**:
+  it ignores it, and backups written by Android have no passkeys.
+
+| Field | Meaning |
+|---|---|
+| `id` | credential id |
+| `rp_id` | website, such as `github.com` |
+| `user_handle` | the website's id of the account |
+| `username`, `display_name` | names of the account, only to show |
+| `key` | private key, PKCS#8 |
+| `created` | unix seconds |
+
 ### Importing (merge)
 
 Restoring a backup adds to what is already in the app instead of replacing it:
@@ -110,6 +125,7 @@ Restoring a backup adds to what is already in the app instead of replacing it:
   already there and is skipped (HOTP keeps the higher counter).
 * A login with the same `id` replaces the existing one only if its `modified`
   is newer. Same website, username and password counts as a duplicate.
+* A passkey with the same `id` is already there and is skipped.
 * `otp` links follow the accounts they point to; links to accounts that are
   not in the app are dropped.
 
