@@ -16,6 +16,7 @@ use crate::crypto::{self, Envelope, EnvelopeError, KdfParams, SALT_LEN};
 use crate::login::{GeneratorOptions, Login};
 use crate::merge;
 use crate::otp::Account;
+use crate::passkey::Passkey;
 use crate::platform;
 
 pub const FORMAT: &str = "authenticator-vault";
@@ -78,6 +79,7 @@ struct PayloadOut<'a> {
     settings: &'a Settings,
     entries: &'a [Account],
     logins: &'a [Login],
+    passkeys: &'a [Passkey],
     browsers: &'a [BrowserClient],
 }
 
@@ -90,6 +92,8 @@ struct PayloadIn {
     entries: Vec<Account>,
     #[serde(default)]
     logins: Vec<Login>,
+    #[serde(default)]
+    passkeys: Vec<Passkey>,
     #[serde(default)]
     browsers: Vec<BrowserClient>,
 }
@@ -119,6 +123,7 @@ pub struct Vault {
     pub settings: Settings,
     pub entries: Vec<Account>,
     pub logins: Vec<Login>,
+    pub passkeys: Vec<Passkey>,
     pub browsers: Vec<BrowserClient>,
 }
 
@@ -143,6 +148,7 @@ impl Vault {
             settings: Settings::default(),
             entries: Vec::new(),
             logins: Vec::new(),
+            passkeys: Vec::new(),
             browsers: Vec::new(),
         };
         vault.save()?;
@@ -170,6 +176,7 @@ impl Vault {
             settings: payload.settings,
             entries: payload.entries,
             logins: payload.logins,
+            passkeys: payload.passkeys,
             browsers: payload.browsers,
         };
         if envelope.salt.len() != SALT_LEN {
@@ -210,6 +217,7 @@ impl Vault {
             settings: &self.settings,
             entries: &self.entries,
             logins: &self.logins,
+            passkeys: &self.passkeys,
             browsers: &self.browsers,
         };
         serde_json::to_writer(&mut *plaintext, &payload).map_err(|e| VaultError::Corrupt(e.to_string()))?;

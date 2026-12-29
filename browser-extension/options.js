@@ -1,6 +1,8 @@
 import { dateText, loadLang, localize, onLangChange, t } from "./i18n.js";
 import { AppError, browserName, explain, forgetPairing, getPairing, ping, request, startPairing } from "./protocol.js";
 
+import { BUTTON_SITES, checkWorker } from "./passkeys.js";
+
 const SITES = ["https://*/*", "http://*/*"];
 
 const $ = (id) => document.getElementById(id);
@@ -110,15 +112,44 @@ async function setOffer() {
   await refreshOffer();
 }
 
+// ------------------------------------------------------------------ passkeys
+
+async function refreshPasskeys() {
+  const { passkeys } = await chrome.storage.local.get("passkeys");
+  $("passkeys").checked = !!passkeys;
+}
+
+async function setPasskeys() {
+  const on = $("passkeys").checked;
+  $("passkeys-error").textContent = "";
+  // Only for the button on Roblox; everything else works without it.
+  if (on) await chrome.permissions.request({ origins: BUTTON_SITES }).catch(() => false);
+  await chrome.storage.local.set({ passkeys: on });
+  const reply = await chrome.runtime.sendMessage({ cmd: "sync-passkeys" }).catch(() => undefined);
+  if (!reply) {
+    // The app updated these files, but the browser still runs the old worker. The setting is
+    // saved; loading the extension again (this page closes) applies it.
+    chrome.runtime.reload();
+    return;
+  }
+  const { problem } = reply;
+  if (on && problem) {
+    $("passkeys-error").textContent = t("The browser does not hand over its passkey requests: {0}", problem);
+  }
+  await refreshPasskeys();
+}
+
 $("connect").addEventListener("submit", connect);
 $("test").addEventListener("click", test);
 $("forget").addEventListener("click", forget);
 $("offer").addEventListener("change", setOffer);
+$("passkeys").addEventListener("change", setPasskeys);
 $("never-clear").addEventListener("click", async () => {
   await chrome.storage.local.remove("neverSave");
   await refreshOffer();
 });
 await loadLang();
+await checkWorker();
 localize();
 onLangChange(() => {
   localize();
@@ -127,3 +158,4 @@ onLangChange(() => {
 });
 refresh();
 refreshOffer();
+refreshPasskeys();

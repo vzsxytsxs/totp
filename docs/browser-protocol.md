@@ -30,7 +30,7 @@ message gets exactly one answer, in order.
 
 | `type` | Fields | Answer |
 | --- | --- | --- |
-| `ping` | – | Answered by the host itself: `{"type":"pong","version":"2.1.0","protocol":1}`. |
+| `ping` | – | Answered by the host itself: `{"type":"pong","version":"2.2.1","protocol":1}`. |
 | `pair` | `client`, `name`, `key` | `{"type":"paired"}` once the user clicks **Allow** in the app, which shows the same code as the extension. |
 | `request` | `client`, `nonce`, `data`, `wait` | `{"type":"response","nonce":…,"data":…}` (encrypted). |
 
@@ -67,6 +67,9 @@ unlocking (at most 150 s); other requests get `locked`.
 | `save` | `url`, `title`, `username`, `password` | `{"ok":true,"updated":bool}`. Updates the login with the same website host and user name, or adds one with the page's origin as its website. |
 | `check` | `url`, `username`, `password` | `{"ok":true,"state":"new"\|"same"\|"changed"}`: whether the login typed on a page is saved already (same website host and user name, as in `save`). `changed` means it is saved with another password. Used for "Offer to save logins"; sent without `wait`, so a locked app is never brought up for it. |
 
+| `passkey-create`, `passkey-get` | `options` | `{"ok":true,"response":{…}}`: the WebAuthn answer (JSON form) for the website. The app always asks the user first. |
+| `passkey-cancel` | `target` | `{"ok":true}`. The website gave up on the passkey request with id `target`; its window closes. |
+
 Every decrypted answer also carries `"lang"` (`"en"` or `"pt"`), the language
 chosen in the app; the extension shows its own texts in that language.
 
@@ -97,6 +100,31 @@ DACL, local only), and a program that only talks to the pipe (it needs the
 key from pairing, which the user confirms in the app). Not protected against
 malware running as the same Windows user: it could read the extension's
 storage or the browser's memory.
+
+## Passkeys (optional)
+
+Off by default ("Use passkeys from Authenticator" in the extension's
+settings). `passkeys.js` then attaches with `chrome.webAuthenticationProxy`, so
+the browser hands it every passkey request, after checking that the page may
+use the `rpId`. The extension needs no access to the pages for this.
+
+- `options` is the browser's `requestDetailsJson`, unchanged. The app checks
+  again that the origin (`extensions.remoteDesktopClientOverride.origin`) is
+  the `rpId` or a subdomain of it, over https (or `localhost`).
+- The app shows the website and the account and asks for the PIN every time,
+  unless the PIN was typed just then to unlock the app for this request. That
+  is why the "user verified" flag is always set.
+- Keys are ES256 (P-256), made and used only in the app; attestation is
+  `none` and the signature counter stays 0, as usual for passkeys that are
+  backed up.
+- Errors: `denied`, `exists` (InvalidStateError), `unsupported`,
+  `not-allowed`, `elsewhere`. For `elsewhere` ("Other passkey") the
+  extension detaches for 1 minute, so the browser
+  uses its own passkeys (Windows Hello, phone, USB key).
+- Requests with `mediation: "conditional"` (a passkey suggested in the user
+  name field) are never handed to extensions. On `www.roblox.com`, whose
+  sign-in page may offer nothing else, `passkey-button.js` shows a button that
+  asks again as a normal request.
 
 ## Offer to save logins (optional)
 

@@ -169,6 +169,22 @@ Uso:
 - Para a extensão **oferecer sozinha** para salvar: nas configurações da extensão, ligue **Offer to save logins** (o navegador pede a permissão de ler os sites). Depois de entrar num site com um login que ainda não está no app, aparece um cartão no canto de baixo da página com **Save** / **Not now** / **Never for this site**. Com o app bloqueado nada é perguntado. Vale desligar a oferta de salvar senhas do próprio navegador, para os dois não perguntarem ao mesmo tempo.
 - Em **Settings** dá para fazer o app perguntar antes de entregar cada senha ao navegador.
 
+### Passkeys (Windows)
+
+O app cria e guarda passkeys (chaves de acesso) e entra nos sites com elas,
+no lugar do Windows Hello.
+
+1. Nas configurações da extensão, ligue **Use passkeys from Authenticator**.
+2. No site, vá nas configurações de segurança e adicione uma passkey: a janela do Authenticator abre, mostra o site e a conta e pede o PIN.
+3. Para entrar, escolha a opção de passkey do site e confirme na janela do Authenticator.
+
+- **Tools** → **Passkeys…** lista e exclui as passkeys. Elas entram no backup (manual e automático).
+- Enquanto a opção está ligada, o navegador não usa as passkeys do celular, do Windows Hello ou de chave USB. Para usar uma dessas, clique em **Other passkey** na janela do Authenticator e comece de novo no site em até 1 minuto. Nesse minuto os sites podem dizer que este PC não aceita passkeys; clicar no ícone da extensão encerra a pausa na hora.
+- O app do Android ainda não usa passkeys e as ignora ao restaurar um backup. Guarde os backups feitos no Windows.
+- **Vindo do KOS Keys?** Na extensão KOS Keys, clique em salvar backup. No app, use **File** → **Restore backup…**, escolha esse arquivo (`kos-keys-AAAA-MM-DD.json`) e digite a senha mestra do KOS Keys. As passkeys continuam valendo nos sites. Depois desligue ou remova o KOS Keys: os dois não podem receber os pedidos do navegador ao mesmo tempo.
+- Só funciona no navegador, não em outros programas.
+- Tenha sempre outra forma de entrar na conta (senha, códigos de recuperação).
+
 ### Windows: área de notificação e iniciar com o Windows
 
 - Fechar a janela (X) deixa o app rodando na área de notificação, perto do relógio (dá para desligar em **Settings**). Clique no ícone para abrir; clique com o botão direito para bloquear ou sair.

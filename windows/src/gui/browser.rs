@@ -21,10 +21,11 @@ use serde_json::{Value, json};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use zeroize::Zeroizing;
 
+use super::passkeys::{self, PasskeyRequest};
 use super::*;
 
 /// How long a request may wait for the PIN or an answer in the app.
-const WAIT_LIMIT: Duration = Duration::from_secs(150);
+pub const WAIT_LIMIT: Duration = Duration::from_secs(150);
 /// Requests waiting for the PIN at the same time.
 const MAX_WAITING: usize = 8;
 /// Logins returned for one page at most.
@@ -38,7 +39,7 @@ impl Reply {
     fn send(self, data: Vec<u8>) {
         let _ = self.0.send(data);
     }
-    fn error(self, error: &str) {
+    pub fn error(self, error: &str) {
         self.send(plain_error(error));
     }
 }
@@ -74,6 +75,9 @@ pub struct Browser {
     waiting: Vec<Waiting>,
     pair: Option<PairRequest>,
     access: VecDeque<AccessRequest>,
+    pub passkeys: VecDeque<PasskeyRequest>,
+    /// Set while the requests that waited for the PIN are handled.
+    pub just_unlocked: bool,
     replay: ReplayGuard,
     /// The window was brought up for the browser (and goes back afterwards).
     popped: bool,
@@ -81,7 +85,7 @@ pub struct Browser {
     return_dialog: Option<Dialog>,
 }
 
-fn now() -> i64 {
+pub fn now() -> i64 {
     otp::now_unix() as i64
 }
 
@@ -184,7 +188,7 @@ fn pop_window(ui: &AppWindow) {
 fn maybe_rehide(ui: &AppWindow) {
     let hide = with_state(|s| {
         let b = &mut s.browser;
-        let idle = b.waiting.is_empty() && b.pair.is_none() && b.access.is_empty();
+        let idle = b.waiting.is_empty() && b.pair.is_none() && b.access.is_empty() && b.passkeys.is_empty();
         if b.popped && idle && s.vault.is_some() && app(ui).get_dialog() == Dialog::None {
             b.popped = false;
             true
@@ -202,6 +206,7 @@ pub fn after_unlock(ui: &AppWindow) {
     let pop = with_state(|s| {
         app(ui).set_lock_hint("".into());
         let waiting = std::mem::take(&mut s.browser.waiting);
+        s.browser.just_unlocked = true;
         let mut pop = false;
         for w in waiting {
             if Instant::now() < w.deadline {
@@ -210,6 +215,7 @@ pub fn after_unlock(ui: &AppWindow) {
                 w.reply.error("timeout");
             }
         }
+        s.browser.just_unlocked = false;
         pop
     });
     if pop {
@@ -227,6 +233,9 @@ pub fn on_lock(s: &mut State) {
     for r in s.browser.access.drain(..) {
         r.reply.error("locked");
     }
+    for r in s.browser.passkeys.drain(..) {
+        r.error("locked");
+    }
     s.browser.return_dialog = None;
 }
 
@@ -240,6 +249,9 @@ pub fn on_hidden(ui: &AppWindow, s: &mut State) {
     }
     for r in s.browser.access.drain(..) {
         r.reply.error("denied");
+    }
+    for r in s.browser.passkeys.drain(..) {
+        r.error("denied");
     }
     s.browser.popped = false;
     if let Some(back) = s.browser.return_dialog.take() {
@@ -275,6 +287,10 @@ pub fn expire(ui: &AppWindow) {
             r.reply.error("timeout");
             answered = true;
         }
+        if let Some(r) = b.passkeys.pop_front_if(|r| r.deadline <= now) {
+            r.error("timeout");
+            answered = true;
+        }
         if answered {
             finish_question(ui, s);
             changed = true;
@@ -291,7 +307,7 @@ pub fn expire(ui: &AppWindow) {
 fn show_question(ui: &AppWindow, s: &mut State) {
     let a = app(ui);
     let current = a.get_dialog();
-    if matches!(current, Dialog::Pair | Dialog::ConfirmAccess) {
+    if matches!(current, Dialog::Pair | Dialog::ConfirmAccess | Dialog::Passkey) {
         return;
     }
     let next = if let Some(p) = &s.browser.pair {
@@ -301,6 +317,9 @@ fn show_question(ui: &AppWindow, s: &mut State) {
     } else if let Some(r) = s.browser.access.front() {
         a.set_access_text(r.text.as_str().into());
         Dialog::ConfirmAccess
+    } else if !s.browser.passkeys.is_empty() {
+        passkeys::prepare(ui, s);
+        Dialog::Passkey
     } else {
         return;
     };
@@ -313,10 +332,10 @@ fn show_question(ui: &AppWindow, s: &mut State) {
 /// After a question was answered: the next one, or back to what was open.
 fn finish_question(ui: &AppWindow, s: &mut State) {
     let a = app(ui);
-    if matches!(a.get_dialog(), Dialog::Pair | Dialog::ConfirmAccess) {
+    if matches!(a.get_dialog(), Dialog::Pair | Dialog::ConfirmAccess | Dialog::Passkey) {
         a.set_dialog(Dialog::None);
     }
-    if s.browser.pair.is_some() || !s.browser.access.is_empty() {
+    if s.browser.pair.is_some() || !s.browser.access.is_empty() || !s.browser.passkeys.is_empty() {
         show_question(ui, s);
     } else if let Some(back) = s.browser.return_dialog.take() {
         open_dialog(ui, back);
@@ -324,6 +343,12 @@ fn finish_question(ui: &AppWindow, s: &mut State) {
             ui.invoke_focus_list();
         }
     }
+}
+
+/// A passkey request was answered: on to the next question, or out of the way.
+pub fn answered(ui: &AppWindow) {
+    with_state(|s| finish_question(ui, s));
+    maybe_rehide(ui);
 }
 
 fn pair(ui: &AppWindow, s: &mut State, envelope: Envelope, reply: Reply) -> bool {
@@ -395,7 +420,7 @@ fn answer_access(ui: &AppWindow, allow: bool) {
 // ------------------------------------------------------------------ requests
 
 /// Encrypts an answer for the client.
-fn respond(s: &State, client: &str, request_id: &str, reply: Reply, mut body: Value) {
+pub fn respond(s: &State, client: &str, request_id: &str, reply: Reply, mut body: Value) {
     let Some(key) = s
         .vault
         .as_ref()
@@ -413,7 +438,7 @@ fn respond(s: &State, client: &str, request_id: &str, reply: Reply, mut body: Va
     reply.send(serde_json::to_vec(&json!({ "type": "response", "nonce": nonce, "data": data })).expect("serializable"));
 }
 
-fn failure(error: &str) -> Value {
+pub fn failure(error: &str) -> Value {
     json!({ "ok": false, "error": error })
 }
 
@@ -484,6 +509,28 @@ fn request(ui: &AppWindow, s: &mut State, envelope: Envelope, reply: Reply) -> b
         }
         "save" => save_login(ui, s, &req),
         "check" => check_login(s, &req),
+        "passkey-create" | "passkey-get" => match passkeys::receive(s, &client, &req, reply) {
+            Ok(()) => {
+                show_question(ui, s);
+                return true;
+            }
+            Err((reply, error)) => {
+                respond(s, &client, &req.id, reply, failure(error));
+                return false;
+            }
+        },
+        "passkey-cancel" => {
+            if passkeys::cancel(s, &client, &req.target) {
+                finish_question(ui, s);
+                let weak = ui.as_weak();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = weak.upgrade() {
+                        maybe_rehide(&ui);
+                    }
+                });
+            }
+            json!({ "ok": true })
+        }
         _ => failure("unknown-action"),
     };
     respond(s, &client, &req.id, reply, body);

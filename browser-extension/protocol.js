@@ -41,7 +41,7 @@ function hex(bytes) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function randomId() {
+export function randomId() {
   return hex(crypto.getRandomValues(new Uint8Array(16)));
 }
 
@@ -152,6 +152,22 @@ function nativeSend(message) {
   });
 }
 
+/** Like `nativeSend`, over a connection of its own (for answers the user takes a while to give). */
+function nativeSendAlone(message) {
+  return new Promise((resolve, reject) => {
+    const own = chrome.runtime.connectNative(HOST);
+    own.onMessage.addListener((reply) => {
+      resolve(reply);
+      own.disconnect();
+    });
+    own.onDisconnect.addListener(() => {
+      const error = chrome.runtime.lastError;
+      reject(new AppError(hostError(error && error.message)));
+    });
+    own.postMessage(message);
+  });
+}
+
 /** Is the helper installed? Returns the app version or throws. */
 export async function ping() {
   const reply = await nativeSend({ type: "ping" });
@@ -205,14 +221,13 @@ export async function startPairing(name) {
  * Sends an encrypted request. With `wait`, a locked app comes to the front
  * and asks for the PIN; the answer arrives once it is unlocked.
  */
-export async function request(action, params = {}, wait = false) {
+export async function request(action, params = {}, wait = false, { id = randomId(), alone = false } = {}) {
   const pairing = await getPairing();
   if (!pairing) throw new AppError("not-paired");
   const key = await importKey(pairing.key);
-  const id = randomId();
   const body = { ...params, id, ts: Math.floor(Date.now() / 1000), action };
   const { nonce, data } = await seal(key, pairing.client, body);
-  const reply = await nativeSend({ type: "request", client: pairing.client, nonce, data, wait });
+  const reply = await (alone ? nativeSendAlone : nativeSend)({ type: "request", client: pairing.client, nonce, data, wait });
   if (reply.type === "error") throw new AppError(reply.error);
   if (reply.type !== "response") throw new AppError("bad-response");
   const answer = await open(key, pairing.client, reply.nonce, reply.data);

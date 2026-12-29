@@ -15,6 +15,8 @@ const EXTENSION_FILES: &[(&str, &[u8])] = &[
     ("fill.js", include_bytes!("../../../browser-extension/fill.js")),
     ("capture.js", include_bytes!("../../../browser-extension/capture.js")),
     ("offer.js", include_bytes!("../../../browser-extension/offer.js")),
+    ("passkeys.js", include_bytes!("../../../browser-extension/passkeys.js")),
+    ("passkey-button.js", include_bytes!("../../../browser-extension/passkey-button.js")),
     ("i18n.js", include_bytes!("../../../browser-extension/i18n.js")),
     ("popup.html", include_bytes!("../../../browser-extension/popup.html")),
     ("popup.js", include_bytes!("../../../browser-extension/popup.js")),
@@ -285,5 +287,7 @@ mod tests {
             hash[..16].iter().flat_map(|b| [b >> 4, b & 15]).map(|nibble| (b'a' + nibble) as char).collect();
         assert_eq!(id, super::super::EXTENSION_ID);
         assert_eq!(manifest["version"].as_str(), Some(env!("CARGO_PKG_VERSION")));
+        let code = std::fs::read_to_string(extension_folder().join("passkeys.js")).unwrap();
+        assert!(code.contains(concat!("const VERSION = \"", env!("CARGO_PKG_VERSION"), "\";")));
     }
 }

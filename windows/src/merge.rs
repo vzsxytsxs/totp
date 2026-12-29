@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 use crate::crypto::new_id;
 use crate::login::Login;
 use crate::otp::{Account, OtpKind, now_unix};
+use crate::passkey::Passkey;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MergeReport {
@@ -16,6 +17,8 @@ pub struct MergeReport {
     pub logins_added: usize,
     pub logins_updated: usize,
     pub logins_skipped: usize,
+    pub passkeys_added: usize,
+    pub passkeys_skipped: usize,
 }
 
 impl MergeReport {
@@ -33,7 +36,10 @@ impl MergeReport {
         if self.logins_updated > 0 {
             parts.push(count(self.logins_updated, "1 password updated.", "{} passwords updated."));
         }
-        let skipped = self.accounts_skipped + self.logins_skipped;
+        if self.passkeys_added > 0 {
+            parts.push(count(self.passkeys_added, "Added 1 passkey.", "Added {} passkeys."));
+        }
+        let skipped = self.accounts_skipped + self.logins_skipped + self.passkeys_skipped;
         if skipped > 0 {
             parts.push(count(skipped, "1 was already here.", "{} were already here."));
         }
@@ -158,6 +164,18 @@ pub fn merge(
     report
 }
 
+/// Adds the passkeys that are not here yet. A passkey never changes, so the id is enough.
+pub fn merge_passkeys(passkeys: &mut Vec<Passkey>, new: Vec<Passkey>, report: &mut MergeReport) {
+    for incoming in new {
+        if passkeys.iter().any(|p| p.id == incoming.id) {
+            report.passkeys_skipped += 1;
+        } else {
+            passkeys.push(incoming);
+            report.passkeys_added += 1;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,7 +225,8 @@ mod tests {
                 accounts_skipped: 1,
                 logins_added: 2,
                 logins_updated: 1,
-                logins_skipped: 1
+                logins_skipped: 1,
+                ..Default::default()
             }
         );
         assert_eq!(accounts.len(), 2);

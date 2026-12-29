@@ -2,7 +2,8 @@ import { AboutSlint, Button, LineEdit, TextEdit, ComboBox, CheckBox, Switch, Scr
 
 export enum Page { setup, lock, main }
 export enum Section { codes, passwords }
-export enum Dialog { none, add-code, edit-code, edit-login, export, qr, restore, settings, generator, browser, pair, confirm-access, pin, about, backup, check }
+export enum Dialog { none, add-code, edit-code, edit-login, export, qr, restore, settings, generator, browser, pair, confirm-access, pin, about, backup, check, passkey, passkeys }
+export struct PasskeyRow { id: string, site: string, account: string, created: string }
 
 export struct CodeRow {
     id: int,
@@ -153,6 +154,8 @@ export global App {
     in property <[PickRow]> export-logins;
     in property <int> export-code-count;
     in property <int> export-login-count;
+    in property <int> export-passkey-count;
+    in-out property <bool> export-passkeys;
 
     // QR codes on screen
     in property <string> qr-title;
@@ -195,6 +198,17 @@ export global App {
     in property <string> pair-name;
     in property <string> pair-code;
     in property <string> access-text;
+
+    // Passkeys: a website's request, and the list
+    in property <bool> passkey-creating;
+    in property <string> passkey-site;
+    in property <[string]> passkey-accounts;
+    in-out property <int> passkey-index;
+    in property <bool> passkey-ask-pin;
+    in property <string> passkey-problem;
+    in property <[PasskeyRow]> passkey-rows;
+    // The row on its "really delete?" step.
+    in-out property <string> passkey-delete-id;
 
     callback create-pin(string, string);
     callback unlock(string);
@@ -268,6 +282,12 @@ export global App {
     callback browser-remove(string);
     callback pair-answer(bool);
     callback access-answer(bool);
+
+    callback passkey-continue(string);
+    callback passkey-cancel();
+    callback passkey-elsewhere();
+    callback open-passkeys();
+    callback delete-passkey(string);
 }
 
 // ------------------------------------------------------------------ small parts
@@ -1673,6 +1693,7 @@ component ExportDialog inherits DialogFrame {
             horizontal-stretch: 1;
             SectionTitle { text: @tr("Encrypted backup file"); }
             Hint { text: @tr("The selected codes and passwords, protected by a password (Argon2id + AES-256). Opens in this app on Android or another PC."); }
+            if App.export-passkey-count > 0: CheckBox { text: @tr("Passkeys ({})", App.export-passkey-count); checked <=> App.export-passkeys; }
             pw := LineEdit { input-type: password; placeholder-text: @tr("Backup password (8+ characters)"); }
             pw2 := LineEdit { input-type: password; placeholder-text: @tr("Repeat password"); accepted => { root.submit(); } }
             HorizontalLayout {
@@ -1680,7 +1701,7 @@ component ExportDialog inherits DialogFrame {
                 Button {
                     text: @tr("Save backup file…");
                     primary: true;
-                    enabled: App.export-code-count + App.export-login-count > 0;
+                    enabled: App.export-code-count + App.export-login-count + (App.export-passkeys ? App.export-passkey-count : 0) > 0;
                     clicked => { root.submit(); }
                 }
             }
@@ -1774,6 +1795,7 @@ component RestoreDialog inherits DialogFrame {
         pw.text = "";
     }
     Hint { text: @tr("Enter the password used when the backup was created. Codes and passwords are added to the ones already here; nothing is deleted."); }
+    Hint { text: @tr("A backup file of the KOS Keys extension works too: enter its master password."); }
     pw := LineEdit {
         input-type: password;
         placeholder-text: @tr("Backup password");
@@ -2109,6 +2131,106 @@ component AccessDialog inherits DialogFrame {
     }
 }
 
+component PasskeyPin inherits LineEdit {
+    input-type: password;
+    placeholder-text: @tr("PIN or password");
+    init => { self.focus(); }
+}
+
+component PasskeyDialog inherits DialogFrame {
+    property <string> pin;
+    function submit() {
+        App.passkey-continue(root.pin);
+        root.pin = "";
+    }
+    title: App.passkey-creating ? @tr("Create a passkey?") : @tr("Sign in with a passkey?");
+    dialog-width: 420px;
+    closable: false;
+    HorizontalLayout {
+        spacing: 12px;
+        Rectangle {
+            width: 40px;
+            height: 40px;
+            border-radius: 20px;
+            background: Theme.brand.with-alpha(0.12);
+            Icon { icon: Icons.key; size: 22px; fill: Theme.brand; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: App.passkey-site; font-size: 15px; font-weight: 600; overflow: elide; color: Palette.foreground; }
+            if App.passkey-problem == "" && App.passkey-accounts.length == 1: Text { text: App.passkey-accounts[0]; overflow: elide; color: Theme.dim; }
+        }
+    }
+    if App.passkey-problem != "": Text { text: App.passkey-problem; wrap: word-wrap; color: Palette.foreground; }
+    if App.passkey-problem == "" && App.passkey-accounts.length > 1: VerticalLayout {
+        spacing: 6px;
+        FieldLabel { text: @tr("Account"); }
+        ComboBox { model: App.passkey-accounts; current-index <=> App.passkey-index; }
+    }
+    if App.passkey-problem == "" && App.passkey-creating: Hint { text: @tr("The passkey is saved in Authenticator, encrypted, and goes into your backups."); }
+    if App.passkey-problem == "" && App.passkey-ask-pin: PasskeyPin { text <=> root.pin; accepted => { root.submit(); } }
+    if !App.passkey-creating && App.passkey-problem != "": Hint { text: @tr("To use a passkey of your phone, Windows Hello or a USB key, click \"Other passkey\" and start again on the website within 1 minute."); }
+    Messages { }
+    DialogButtons {
+        Button { text: @tr("Other passkey"); clicked => { App.passkey-elsewhere(); } }
+        Rectangle { horizontal-stretch: 1; }
+        Button { text: App.passkey-problem != "" ? @tr("Close") : @tr("Cancel"); clicked => { App.passkey-cancel(); } }
+        if App.passkey-problem == "": Button {
+            text: App.passkey-creating ? @tr("Create") : @tr("Sign in");
+            primary: true;
+            clicked => { root.submit(); }
+        }
+    }
+}
+
+component PasskeysDialog inherits DialogFrame {
+    title: @tr("Passkeys");
+    dialog-width: 620px;
+    dialog-height: 560px;
+    Hint { text: @tr("Websites create passkeys here through the browser extension: turn on \"Use passkeys from Authenticator\" in its settings, then add a passkey in the security settings of the website."); }
+    if App.passkey-rows.length == 0: Text { text: @tr("No passkeys yet."); color: Palette.foreground; }
+    if App.passkey-rows.length > 0: Rectangle {
+        border-width: 1px;
+        border-color: Palette.border;
+        border-radius: 4px;
+        vertical-stretch: 1;
+        min-height: 120px;
+        preferred-height: 360px;
+        ListView {
+            for row in App.passkey-rows: Rectangle {
+                height: 52px;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        horizontal-stretch: 1;
+                        Text { text: row.site; font-weight: 600; overflow: elide; color: Palette.foreground; }
+                        Text { text: row.account + " · " + row.created; font-size: 12px; overflow: elide; color: Theme.dim; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            if App.passkey-delete-id == row.id: Button { text: @tr("Cancel"); clicked => { App.passkey-delete-id = ""; } }
+                            if App.passkey-delete-id == row.id: Button { text: @tr("Delete"); primary: true; clicked => { App.delete-passkey(row.id); } }
+                            if App.passkey-delete-id != row.id: IconButton { icon: Icons.delete; label: @tr("Delete"); clicked => { App.passkey-delete-id = row.id; } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if App.passkey-delete-id != "": ErrorText { text: @tr("Without the passkey you can no longer sign in with it. Make sure the website has another way in first."); }
+    DialogButtons {
+        Button { text: @tr("Close"); clicked => { App.close-dialog(); } }
+    }
+}
+
 component AboutDialog inherits DialogFrame {
     title: @tr("About Authenticator");
     dialog-width: 520px;
@@ -2219,6 +2341,7 @@ export component AppWindow inherits Window {
         Menu {
             title: @tr("Tools");
             MenuItem { title: @tr("Password generator…"); shortcut: @keys(Control + G); enabled: root.free; activated => { App.dialog-error = ""; App.generator-changed(); App.dialog = Dialog.generator; } }
+            MenuItem { title: @tr("Passkeys…"); enabled: root.free; activated => { App.open-passkeys(); } }
             MenuItem { title: @tr("Password check…"); enabled: root.free; activated => { App.open-check(); } }
             MenuSeparator { }
             MenuItem { title: @tr("Paste QR code screenshot"); enabled: root.free; activated => { App.section = Section.codes; App.section-changed(); App.paste-image(); } }
@@ -2253,6 +2376,8 @@ export component AppWindow inherits Window {
     if App.dialog == Dialog.browser: BrowserDialog { }
     if App.dialog == Dialog.pair: PairDialog { }
     if App.dialog == Dialog.confirm-access: AccessDialog { }
+    if App.dialog == Dialog.passkey: PasskeyDialog { }
+    if App.dialog == Dialog.passkeys: PasskeysDialog { }
     if App.dialog == Dialog.about: AboutDialog { }
     if App.dialog == Dialog.backup: BackupDialog { }
     if App.dialog == Dialog.check: CheckDialog { }
