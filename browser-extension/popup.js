@@ -1,4 +1,5 @@
 import { loadLang, localize, onLangChange, t } from "./i18n.js";
+import { checkWorker } from "./passkeys.js";
 import { AppError, explain, getPairing, ping, readFields, request, webPage } from "./protocol.js";
 
 const $ = (id) => document.getElementById(id);
@@ -155,6 +156,7 @@ $("save-open").addEventListener("click", openSave);
 $("save").addEventListener("submit", submitSave);
 $("save-cancel").addEventListener("click", () => refresh());
 await loadLang();
+await checkWorker();
 // Opening the popup ends the pause of "Other passkey".
 chrome.runtime.sendMessage({ cmd: "sync-passkeys" }).catch(() => {});
 localize();

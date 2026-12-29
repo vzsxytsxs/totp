@@ -11,7 +11,7 @@ import { AppError, randomId, request } from "./protocol.js";
 export const BUTTON_SITES = ["https://www.roblox.com/*"];
 const PAUSE = 60 * 1000;
 /** Version of this code; a test keeps it equal to the manifest. */
-const VERSION = "2.2.1";
+export const VERSION = "2.2.1";
 const ALARM = "passkeys-resume";
 /** Website request -> id of the request in the app, to cancel it. */
 const open = new Map();
@@ -116,13 +116,19 @@ function listen() {
 }
 
 /** The app updates the files of the extension, but the browser may keep running the old worker. */
-async function reloadIfOld() {
+export async function reloadIfOld(running = VERSION) {
   const { version } = chrome.runtime.getManifest();
-  if (version === VERSION) return;
+  if (version === running) return;
   const { reloadedFor } = await chrome.storage.local.get("reloadedFor");
   if (reloadedFor === version) return; // Once is enough: never in a loop.
   await chrome.storage.local.set({ reloadedFor: version });
   chrome.runtime.reload();
+}
+
+/** For the extension's own pages, which the browser always reads from the folder: is the worker as new as they are? */
+export async function checkWorker() {
+  const reply = await chrome.runtime.sendMessage({ cmd: "version" }).catch(() => undefined);
+  await reloadIfOld((reply && reply.version) || "");
 }
 
 /** Called once when the worker starts. */

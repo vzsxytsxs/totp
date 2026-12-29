@@ -1,7 +1,7 @@
 import { dateText, loadLang, localize, onLangChange, t } from "./i18n.js";
 import { AppError, browserName, explain, forgetPairing, getPairing, ping, request, startPairing } from "./protocol.js";
 
-import { BUTTON_SITES } from "./passkeys.js";
+import { BUTTON_SITES, checkWorker } from "./passkeys.js";
 
 const SITES = ["https://*/*", "http://*/*"];
 
@@ -149,6 +149,7 @@ $("never-clear").addEventListener("click", async () => {
   await refreshOffer();
 });
 await loadLang();
+await checkWorker();
 localize();
 onLangChange(() => {
   localize();
