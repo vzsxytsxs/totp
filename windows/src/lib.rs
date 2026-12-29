@@ -8,6 +8,7 @@ pub mod crypto;
 pub mod csv;
 pub mod health;
 pub mod i18n;
+pub mod koskeys;
 pub mod login;
 pub mod merge;
 pub mod migration;

@@ -156,6 +156,7 @@ jobs:
           ## What's new in 2.2
 
           - **Passkeys** (Windows): when a website asks for a passkey, the Authenticator window opens to create it or to sign in, protected by your PIN. Passkeys are stored encrypted in the app and included in backups. Off by default; turn it on in the settings of the browser extension. The Android app does not use passkeys yet and leaves them out when it restores a backup.
+          - **Coming from KOS Keys?** File → Restore backup… also opens the backup file of that extension and brings its passkeys over.
           - After updating, reload the extension once in the browser's extensions page.
 
           ## Downloads

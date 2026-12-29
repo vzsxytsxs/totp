@@ -1795,6 +1795,7 @@ component RestoreDialog inherits DialogFrame {
         pw.text = "";
     }
     Hint { text: @tr("Enter the password used when the backup was created. Codes and passwords are added to the ones already here; nothing is deleted."); }
+    Hint { text: @tr("A backup file of the KOS Keys extension works too: enter its master password."); }
     pw := LineEdit {
         input-type: password;
         placeholder-text: @tr("Backup password");

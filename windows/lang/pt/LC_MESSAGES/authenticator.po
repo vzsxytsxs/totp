@@ -1383,3 +1383,6 @@ msgstr "Nenhuma passkey ainda."
 
 msgid "Without the passkey you can no longer sign in with it. Make sure the website has another way in first."
 msgstr "Sem a passkey você não consegue mais entrar com ela. Confira antes se o site tem outra forma de entrar."
+
+msgid "A backup file of the KOS Keys extension works too: enter its master password."
+msgstr "Um arquivo de backup da extensão KOS Keys também funciona: digite a senha mestra dela."

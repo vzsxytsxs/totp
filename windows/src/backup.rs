@@ -68,8 +68,11 @@ pub fn create_with_params(
     Ok(crypto::seal(FORMAT, &key, &salt, params, &plaintext))
 }
 
-/// Decrypts a backup. Entries that fail validation are dropped and counted.
+/// Decrypts a backup, of this app or of KOS Keys. Entries that fail validation are dropped and counted.
 pub fn open(contents: &[u8], password: &str) -> Result<Contents, EnvelopeError> {
+    if let Some(found) = crate::koskeys::open(contents, password) {
+        return found;
+    }
     let envelope = Envelope::parse(FORMAT, contents)?;
     let key = crypto::derive_key(password, &envelope.salt, &envelope.params).map_err(EnvelopeError::Corrupt)?;
     let plaintext = envelope.open(&key)?;
